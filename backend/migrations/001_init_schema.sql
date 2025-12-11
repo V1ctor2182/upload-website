@@ -23,7 +23,7 @@ CREATE INDEX idx_users_email ON users(email);
 CREATE TABLE data_sources (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    type VARCHAR(50) NOT NULL CHECK (type IN ('fitbit', 'oura', 'whoop', 'apple', 'garmin', 'samsung', 'polar', 'suunto')),
+    type VARCHAR(50) NOT NULL CHECK (type IN ('fitbit', 'oura', 'whoop', 'googlefit', 'apple', 'healthconnect', 'garmin', 'samsung', 'xiaomi', 'polar', 'suunto')),
     connection_method VARCHAR(20) NOT NULL CHECK (connection_method IN ('oauth', 'upload')),
     connection_status VARCHAR(20) NOT NULL DEFAULT 'pending' CHECK (connection_status IN ('connected', 'disconnected', 'pending', 'error')),
     last_sync_at TIMESTAMP,

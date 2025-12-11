@@ -1,7 +1,7 @@
 # Device Support Matrix
 ## Wearable Data Collection Platform
 
-**Version:** 1.0
+**Version:** 1.1
 **Last Updated:** December 10, 2025
 
 ---
@@ -19,9 +19,12 @@ This document provides comprehensive details on all supported wearable devices, 
 | **Fitbit** | OAuth 2.0 | High | ✅ Active | Milestone 3 |
 | **Oura** | OAuth 2.0 | High | ✅ Active | Milestone 3 |
 | **WHOOP** | OAuth 2.0 | High | ✅ Active | Milestone 3 |
+| **Google Fit** | OAuth 2.0 | High | ✅ Active | Milestone 3 |
 | **Apple Watch/Health** | Manual Upload | High | N/A | Milestone 4 |
+| **Health Connect (Android)** | Manual Upload | High | N/A | Milestone 4 |
 | **Garmin** | Manual Upload | High | N/A | Milestone 4 |
 | **Samsung Health** | Manual Upload | Medium | N/A | Milestone 4 |
+| **Xiaomi Mi Fitness** | Manual Upload | Medium | N/A | Milestone 4 |
 | **Polar** | Manual Upload | Medium | N/A | Milestone 4 |
 | **Suunto** | Manual Upload | Low | N/A | Milestone 4 |
 
@@ -452,6 +455,225 @@ Authorization: Bearer {ACCESS_TOKEN}
 
 ---
 
+### 4. Google Fit
+
+#### Overview
+- **Connection Method:** OAuth 2.0
+- **API Version:** REST API v1
+- **Rate Limits:** 1,000 requests/day (can request increase)
+- **Historical Data:** Unlimited
+- **Devices Supported:** Android phones, Wear OS watches (Pixel Watch, Galaxy Watch, TicWatch, etc.), third-party apps
+
+#### Developer Setup
+
+**1. Register Application:**
+- URL: https://console.cloud.google.com/
+- Create new project or use existing
+- Enable **Google Fit API**
+- Create OAuth 2.0 credentials (Web application)
+- Add authorized redirect URI: `http://localhost:3001/api/v1/oauth/googlefit/callback`
+
+**2. Required Credentials:**
+```env
+GOOGLE_FIT_CLIENT_ID=your_client_id_here.apps.googleusercontent.com
+GOOGLE_FIT_CLIENT_SECRET=your_client_secret_here
+GOOGLE_FIT_REDIRECT_URI=http://localhost:3001/api/v1/oauth/googlefit/callback
+```
+
+**3. OAuth Scopes:**
+- `https://www.googleapis.com/auth/fitness.activity.read`: Steps, calories, distance
+- `https://www.googleapis.com/auth/fitness.heart_rate.read`: Heart rate data
+- `https://www.googleapis.com/auth/fitness.sleep.read`: Sleep sessions
+- `https://www.googleapis.com/auth/fitness.body.read`: Weight, body metrics
+- `https://www.googleapis.com/auth/fitness.location.read`: GPS/location data
+
+#### API Endpoints
+
+**Authorization URL:**
+```
+https://accounts.google.com/o/oauth2/v2/auth?
+  client_id={CLIENT_ID}&
+  redirect_uri={REDIRECT_URI}&
+  response_type=code&
+  scope=https://www.googleapis.com/auth/fitness.activity.read https://www.googleapis.com/auth/fitness.heart_rate.read https://www.googleapis.com/auth/fitness.sleep.read&
+  access_type=offline&
+  prompt=consent&
+  state={STATE}
+```
+
+**Token Exchange:**
+```http
+POST https://oauth2.googleapis.com/token
+Content-Type: application/x-www-form-urlencoded
+
+code={CODE}
+&client_id={CLIENT_ID}
+&client_secret={CLIENT_SECRET}
+&redirect_uri={REDIRECT_URI}
+&grant_type=authorization_code
+```
+
+**Token Refresh:**
+```http
+POST https://oauth2.googleapis.com/token
+Content-Type: application/x-www-form-urlencoded
+
+refresh_token={REFRESH_TOKEN}
+&client_id={CLIENT_ID}
+&client_secret={CLIENT_SECRET}
+&grant_type=refresh_token
+```
+
+#### Data Retrieval Endpoints
+
+**Get Data Sources:**
+```http
+GET https://www.googleapis.com/fitness/v1/users/me/dataSources
+Authorization: Bearer {ACCESS_TOKEN}
+```
+
+**Aggregated Data (Steps, Calories, Heart Rate):**
+```http
+POST https://www.googleapis.com/fitness/v1/users/me/dataset:aggregate
+Authorization: Bearer {ACCESS_TOKEN}
+Content-Type: application/json
+
+{
+  "aggregateBy": [
+    {
+      "dataTypeName": "com.google.step_count.delta"
+    }
+  ],
+  "bucketByTime": { "durationMillis": 86400000 },
+  "startTimeMillis": 1701388800000,
+  "endTimeMillis": 1733011200000
+}
+```
+
+**Heart Rate:**
+```http
+GET https://www.googleapis.com/fitness/v1/users/me/dataSources/derived:com.google.heart_rate.bpm:com.google.android.gms:merge_heart_rate_bpm/datasets/{startTimeNanos}-{endTimeNanos}
+Authorization: Bearer {ACCESS_TOKEN}
+```
+
+**Sleep Sessions:**
+```http
+GET https://www.googleapis.com/fitness/v1/users/me/sessions?startTime={ISO8601}&endTime={ISO8601}&activityType=72
+Authorization: Bearer {ACCESS_TOKEN}
+```
+
+#### Data Format Examples
+
+**Steps Data Response:**
+```json
+{
+  "bucket": [
+    {
+      "startTimeMillis": "1701388800000",
+      "endTimeMillis": "1701475200000",
+      "dataset": [
+        {
+          "dataSourceId": "derived:com.google.step_count.delta:...",
+          "point": [
+            {
+              "startTimeNanos": "1701388800000000000",
+              "endTimeNanos": "1701475200000000000",
+              "dataTypeName": "com.google.step_count.delta",
+              "value": [
+                {
+                  "intVal": 8542
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+**Heart Rate Response:**
+```json
+{
+  "dataSourceId": "derived:com.google.heart_rate.bpm:...",
+  "point": [
+    {
+      "startTimeNanos": "1701388800000000000",
+      "endTimeNanos": "1701388860000000000",
+      "dataTypeName": "com.google.heart_rate.bpm",
+      "value": [
+        {
+          "fpVal": 72.0
+        }
+      ]
+    }
+  ]
+}
+```
+
+**Sleep Session Response:**
+```json
+{
+  "session": [
+    {
+      "id": "session_id",
+      "name": "Sleep",
+      "startTimeMillis": "1701388800000",
+      "endTimeMillis": "1701418800000",
+      "activeTimeMillis": "27000000",
+      "activityType": 72,
+      "application": {
+        "packageName": "com.google.android.apps.fitness"
+      }
+    }
+  ]
+}
+```
+
+#### Data Type Names
+
+| Google Fit Data Type | Maps To | Notes |
+|---------------------|---------|-------|
+| `com.google.step_count.delta` | steps | Step count |
+| `com.google.heart_rate.bpm` | heart_rate | BPM (floating point) |
+| `com.google.calories.expended` | calories | kcal |
+| `com.google.distance.delta` | distance | Meters |
+| `com.google.activity.segment` | workouts | Activity type + duration |
+| `com.google.sleep.segment` | sleep_sessions | Sleep stages |
+| `com.google.heart_rate.variability` | hrv | HRV (if available from device) |
+
+#### Rate Limits & Best Practices
+
+- **Rate Limit:** 1,000 requests/day (default quota)
+- **Request Quota Increase:** Available through Google Cloud Console
+- **Token Expiration:** Access tokens expire after 1 hour, use refresh tokens
+- **Pagination:** Not required for most queries, data returned by time range
+- **Nanosecond Timestamps:** Google Fit uses nanoseconds since epoch
+- **Merged Data Sources:** Use "derived" data sources to get aggregated data from all sources
+
+#### Implementation Notes
+
+- **Timestamp Conversion:** Convert nanoseconds to milliseconds: `nanos / 1000000`
+- **Wear OS Support:** Google Fit aggregates data from Wear OS watches automatically
+- **Health Connect Migration:** Google is migrating to Health Connect on Android 14+
+- **Sleep Stages:** Available from some devices, activity type 72 = sleep
+- **Activity Types:** Use activity type codes (running=8, cycling=1, etc.)
+- **Multiple Data Sources:** Merge data from phone sensors and connected devices
+- **Consent Screen:** Users must approve all requested scopes
+
+#### Wear OS Devices Covered
+
+Google Fit aggregates data from:
+- **Pixel Watch** (Google)
+- **Galaxy Watch** (Samsung - can also sync via Samsung Health)
+- **TicWatch** (Mobvoi)
+- **Fossil Gen 6**
+- **Suunto 7**
+- Any Wear OS smartwatch that syncs to Google Fit
+
+---
+
 ## Manual Upload Devices
 
 ### 4. Apple Health (Apple Watch / iPhone)
@@ -713,7 +935,306 @@ start_time,end_time,time_offset,count,distance,calorie,speed,create_time,update_
 
 ---
 
-### 7. Polar
+### 7. Health Connect (Android)
+
+#### Overview
+- **Connection Method:** Manual file upload (currently), Future OAuth API
+- **Export Format:** JSON or ZIP containing multiple JSON files
+- **File Size:** 10MB - 200MB depending on data history
+- **Data Coverage:** Unified Android health data (aggregates from all Android health apps)
+- **Devices Supported:** Android 14+ devices, aggregates data from Xiaomi, Samsung Health, Google Fit, and third-party apps
+
+#### What is Health Connect?
+
+**Health Connect** is Android's unified health and fitness data platform (like HealthKit for iOS). It:
+- Aggregates data from all health apps on Android
+- Provides a central storage for health data
+- Available on Android 14+ (backward compatible to Android 9 via Play Store)
+- Replaces/consolidates Google Fit as the primary Android health API
+- Allows apps to read/write health data with user permission
+
+**Key Advantage:** One Health Connect export can include data from Xiaomi Mi Fitness, Samsung Health, Google Fit, and other apps simultaneously.
+
+#### Export Instructions for Users
+
+**Step-by-step (Android 14+):**
+1. Open **Settings** app on Android
+2. Navigate to **Security & privacy** → **Health Connect**
+3. Tap **Data and access**
+4. Select **Export data**
+5. Choose data types to export
+6. Tap **Export** and wait for completion
+7. Download the export file (ZIP or JSON)
+8. Upload to platform
+
+**Alternative (via Health Connect app from Play Store):**
+1. Install **Health Connect** from Google Play Store (if not pre-installed)
+2. Open **Health Connect** app
+3. Tap **Settings** → **Export data**
+4. Select data categories
+5. Export and upload
+
+**Export Path:**
+```
+Settings → Security & privacy → Health Connect → Data and access → Export data
+```
+
+#### File Structure
+
+```
+health_connect_export.zip
+├── Steps.json
+├── HeartRate.json
+├── SleepSession.json
+├── Distance.json
+├── ActiveCaloriesBurned.json
+├── ExerciseSession.json
+└── ... (other data types)
+```
+
+#### Data Format (JSON)
+
+**Steps Data Example:**
+```json
+{
+  "dataType": "Steps",
+  "records": [
+    {
+      "metadata": {
+        "id": "uuid",
+        "dataOrigin": "com.xiaomi.hm.health",
+        "lastModifiedTime": "2025-12-10T10:00:00Z"
+      },
+      "startTime": "2025-12-10T10:00:00Z",
+      "endTime": "2025-12-10T11:00:00Z",
+      "count": 542
+    }
+  ]
+}
+```
+
+**Heart Rate Data Example:**
+```json
+{
+  "dataType": "HeartRate",
+  "records": [
+    {
+      "metadata": {
+        "id": "uuid",
+        "dataOrigin": "com.samsung.health",
+        "lastModifiedTime": "2025-12-10T10:30:00Z"
+      },
+      "time": "2025-12-10T10:30:00Z",
+      "beatsPerMinute": 72,
+      "measurementLocation": "WRIST"
+    }
+  ]
+}
+```
+
+**Sleep Session Example:**
+```json
+{
+  "dataType": "SleepSession",
+  "records": [
+    {
+      "metadata": {
+        "id": "uuid",
+        "dataOrigin": "com.google.android.apps.fitness"
+      },
+      "startTime": "2025-12-09T23:00:00Z",
+      "endTime": "2025-12-10T07:30:00Z",
+      "title": "Sleep",
+      "stages": [
+        {
+          "startTime": "2025-12-09T23:00:00Z",
+          "endTime": "2025-12-10T01:00:00Z",
+          "stage": "LIGHT"
+        },
+        {
+          "startTime": "2025-12-10T01:00:00Z",
+          "endTime": "2025-12-10T03:00:00Z",
+          "stage": "DEEP"
+        }
+      ]
+    }
+  ]
+}
+```
+
+#### Health Connect Data Types
+
+| Health Connect Type | Maps To | Notes |
+|--------------------|---------|-------|
+| `Steps` | steps | Step count |
+| `HeartRate` | heart_rate | BPM with measurement location |
+| `HeartRateVariabilityRmssd` | hrv | RMSSD in milliseconds |
+| `SleepSession` | sleep_sessions | Sleep with stages |
+| `ActiveCaloriesBurned` | calories | Active calories |
+| `TotalCaloriesBurned` | calories | Total daily calories |
+| `Distance` | distance | Meters |
+| `ExerciseSession` | workouts | Activity sessions |
+| `Speed` | workout metrics | m/s |
+| `OxygenSaturation` | metadata | SpO2 % |
+| `RespiratoryRate` | metadata | Breaths per minute |
+
+#### Data Origins (dataOrigin field)
+
+Health Connect tracks which app contributed each data point:
+- `com.xiaomi.hm.health` - Xiaomi Mi Fitness
+- `com.samsung.health` - Samsung Health
+- `com.google.android.apps.fitness` - Google Fit
+- `com.fitbit.FitbitMobile` - Fitbit app
+- `com.garmin.android.apps.connectmobile` - Garmin Connect
+
+#### Implementation Notes
+
+- **Multiple Sources:** One export can contain data from multiple apps - use `dataOrigin` to track source
+- **Sleep Stages:** Map Health Connect stages (LIGHT, DEEP, REM, AWAKE, OUT_OF_BED, UNKNOWN) to unified schema
+- **Timezone Handling:** All timestamps are ISO 8601 with timezone
+- **JSON Parsing:** Use standard JSON parser, handle array of records per data type
+- **Deduplication:** Multiple apps may report same data - deduplicate by timestamp and source priority
+- **Future API:** Google is developing Health Connect API for direct OAuth access (similar to HealthKit)
+
+#### Parsing Libraries
+
+- **Node.js:** Native `JSON.parse()`, `adm-zip` for ZIP extraction
+- **Python:** `json` module, `zipfile` module
+
+#### Priority for MVP
+
+**High Priority:** Health Connect is the **future of Android health data**. Supporting it means:
+- Single export covers multiple Android devices (Xiaomi, Samsung, etc.)
+- Simpler for Android users than exporting from each app separately
+- Forward-compatible with Android's health platform direction
+
+---
+
+### 8. Xiaomi Mi Fitness
+
+#### Overview
+- **Connection Method:** Manual file upload
+- **Export Format:** JSON or CSV
+- **File Size:** 5MB - 50MB
+- **Data Coverage:** Steps, heart rate, sleep, workouts (from Mi Band, Mi Watch)
+- **Devices:** Mi Band 5/6/7/8, Mi Watch, Redmi Watch, Amazfit devices (older models)
+
+#### Export Instructions for Users
+
+**Note:** Xiaomi data is best accessed via **Health Connect** on Android 14+. Direct export from Mi Fitness is limited.
+
+**Step-by-step (Mi Fitness app):**
+1. Open **Mi Fitness** app (formerly Zepp Life/Mi Fit)
+2. Tap **Profile** → **Settings**
+3. Scroll to **Data privacy**
+4. Tap **Export health data**
+5. Select date range
+6. Choose **Export as JSON** or **Export as CSV**
+7. Wait for export to complete
+8. Upload to platform
+
+**Alternative (via Health Connect):**
+If user has Android 14+, recommend using Health Connect export instead (includes Mi Fitness data automatically).
+
+**Export Path:**
+```
+Mi Fitness → Profile → Settings → Data privacy → Export health data
+```
+
+#### Data Format (JSON)
+
+**Activity Data Example:**
+```json
+{
+  "exportVersion": "1.0",
+  "exportDate": "2025-12-10",
+  "data": {
+    "steps": [
+      {
+        "date": "2025-12-10",
+        "count": 8542,
+        "distance": 6200,
+        "calories": 320,
+        "source": "Mi Band 7"
+      }
+    ],
+    "heartRate": [
+      {
+        "timestamp": "2025-12-10T10:30:00+08:00",
+        "value": 72,
+        "type": "automatic"
+      }
+    ],
+    "sleep": [
+      {
+        "startTime": "2025-12-09T23:00:00+08:00",
+        "endTime": "2025-12-10T07:30:00+08:00",
+        "deepSleep": 120,
+        "lightSleep": 260,
+        "remSleep": 90,
+        "awake": 40,
+        "score": 85
+      }
+    ]
+  }
+}
+```
+
+**CSV Format Example:**
+```csv
+date,steps,distance_m,calories,heart_rate_avg,sleep_hours
+2025-12-10,8542,6200,320,68,7.5
+2025-12-09,7234,5400,290,70,8.2
+```
+
+#### Xiaomi Device Support
+
+| Device | Heart Rate | Sleep Tracking | GPS | Notes |
+|--------|-----------|----------------|-----|-------|
+| **Mi Band 8** | ✅ | ✅ | ❌ | Latest model, best sleep tracking |
+| **Mi Band 7** | ✅ | ✅ | ❌ | Very popular, good battery |
+| **Mi Band 6** | ✅ | ✅ | ❌ | Widely used |
+| **Mi Watch** | ✅ | ✅ | ✅ | Full smartwatch, GPS tracking |
+| **Redmi Watch 3** | ✅ | ✅ | ✅ | Budget GPS watch |
+| **Amazfit (older)** | ✅ | ✅ | ✅ | Some models sync via Mi Fit |
+
+#### Implementation Notes
+
+- **Timezone:** Xiaomi typically uses Asia/Shanghai timezone (+08:00), convert to UTC
+- **Sleep Score:** Xiaomi-specific score (0-100), store in metadata
+- **Limited Export:** Direct export from Mi Fitness is less comprehensive than Health Connect
+- **Recommend Health Connect:** For Android users, suggest Health Connect export instead
+- **CSV vs JSON:** JSON export has more detailed data, prefer JSON if available
+- **Amazfit Migration:** Newer Amazfit devices use Zepp app (separate ecosystem)
+
+#### Data Mapping
+
+| Mi Fitness Field | Maps To | Conversion |
+|------------------|---------|------------|
+| `steps.count` | steps | Direct |
+| `heartRate.value` | heart_rate | Direct (BPM) |
+| `sleep.deepSleep` | deep_minutes | Minutes |
+| `sleep.lightSleep` | light_minutes | Minutes |
+| `sleep.remSleep` | rem_minutes | Minutes (if available) |
+| `sleep.awake` | awake_minutes | Minutes |
+| `sleep.score` | metadata | Xiaomi sleep score |
+| `workout.type` | workouts.type | Map activity type codes |
+
+#### Parsing Libraries
+
+- **Node.js:** Native `JSON.parse()`, `csv-parser` for CSV
+- **Python:** `json`, `pandas` for CSV
+
+#### Priority for MVP
+
+**Medium Priority:**
+- Large user base globally (especially Asia)
+- However, **Health Connect provides better Xiaomi data access**
+- Consider deprioritizing direct Mi Fitness export in favor of Health Connect support
+
+---
+
+### 9. Polar
 
 #### Overview
 - **Connection Method:** Manual file upload
@@ -780,7 +1301,7 @@ Date,Sport,Duration,Distance (km),Calories (kcal),Avg HR (bpm),Max HR (bpm)
 
 ---
 
-### 8. Suunto
+### 10. Suunto
 
 #### Overview
 - **Connection Method:** Manual file upload
@@ -811,6 +1332,7 @@ Date,Sport,Duration,Distance (km),Calories (kcal),Avg HR (bpm),Max HR (bpm)
 | Fitbit | https://dev.fitbit.com/apps/new | Instant | Choose "Personal" type |
 | Oura | https://cloud.ouraring.com/oauth/applications | Instant | Requires Oura account |
 | WHOOP | https://developer.whoop.com/ | 1-2 weeks | Manual approval process |
+| Google Fit | https://console.cloud.google.com/ | Instant | Enable Google Fit API, create OAuth credentials |
 
 ---
 
@@ -821,6 +1343,7 @@ Date,Sport,Duration,Distance (km),Calories (kcal),Avg HR (bpm),Max HR (bpm)
 | Fitbit | 150 requests | per hour per user | Queue system, backoff |
 | Oura | 5,000 requests | per day | Very generous, no special handling |
 | WHOOP | 100 requests | per minute | Queue system |
+| Google Fit | 1,000 requests | per day | Can request quota increase via Google Cloud Console |
 
 ---
 
@@ -829,3 +1352,4 @@ Date,Sport,Duration,Distance (km),Calories (kcal),Avg HR (bpm),Max HR (bpm)
 | Version | Date | Changes |
 |---------|------|---------|
 | 1.0 | 2025-12-10 | Initial device matrix |
+| 1.1 | 2025-12-10 | Added Google Fit, Health Connect, Xiaomi Mi Fitness |
