@@ -3,6 +3,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import oauthRoutes from './routes/oauth';
 import devicesRoutes from './routes/devices';
+import uploadRoutes from './routes/upload';
 
 dotenv.config();
 
@@ -44,6 +45,7 @@ app.get('/api/v1', (req: Request, res: Response) => {
 // API Routes
 app.use('/api/v1/oauth', oauthRoutes);
 app.use('/api/v1/devices', devicesRoutes);
+app.use('/api/v1/upload', uploadRoutes);
 
 // Start server
 app.listen(PORT, () => {
