@@ -261,7 +261,7 @@ export class FitbitProvider implements OAuthProvider {
   }
 
   /**
-   * Fetch data for a user (single day or ongoing sync)
+   * Fetch data for a user (ongoing sync using last_sync_at)
    */
   async fetchData(userId: string, sourceId: string): Promise<void> {
     const dataSource = await getDataSource(userId, 'fitbit');
@@ -269,11 +269,28 @@ export class FitbitProvider implements OAuthProvider {
       throw new Error('No Fitbit data source found');
     }
 
-    const today = new Date().toISOString().split('T')[0];
+    // Use last_sync_at to determine which dates to sync
+    // If never synced, default to last 7 days
+    const endDate = new Date();
+    const startDate = dataSource.lastSyncAt
+      ? new Date(dataSource.lastSyncAt)
+      : new Date(Date.now() - 7 * 24 * 60 * 60 * 1000); // 7 days ago
 
-    await this.fetchHeartRate(userId, sourceId, dataSource.oauthAccessToken, today);
-    await this.fetchSleep(userId, sourceId, dataSource.oauthAccessToken, today);
-    await this.fetchActivity(userId, sourceId, dataSource.oauthAccessToken, today);
+    // Fetch data for each day between startDate and endDate
+    const currentDate = new Date(startDate);
+    while (currentDate <= endDate) {
+      const dateStr = currentDate.toISOString().split('T')[0];
+
+      try {
+        await this.fetchHeartRate(userId, sourceId, dataSource.oauthAccessToken, dateStr);
+        await this.fetchSleep(userId, sourceId, dataSource.oauthAccessToken, dateStr);
+        await this.fetchActivity(userId, sourceId, dataSource.oauthAccessToken, dateStr);
+      } catch (error) {
+        console.error(`Error fetching Fitbit data for ${dateStr}:`, error);
+      }
+
+      currentDate.setDate(currentDate.getDate() + 1);
+    }
 
     await updateLastSync(sourceId);
   }

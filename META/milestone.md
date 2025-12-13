@@ -263,17 +263,26 @@ GET /v1/workout
 | Raw file storage | S3/cloud storage | - | ⬜ |
 | Processing queue | Async job handling | - | ⬜ |
 
-#### D4.2 Apple Health Parser
+#### D4.2 Apple Health Parser (CRITICAL - Streaming Required)
 | Task | Description | Owner | Status |
 |------|-------------|-------|--------|
 | ZIP handling | Extract export.zip | - | ⬜ |
-| XML parser | Parse export.xml (can be 100MB+) | - | ⬜ |
+| **Streaming XML parser** | **SAX/stream parser for 100MB-3GB files** | - | ⬜ |
+| **Memory limits** | **Max 512MB, chunked processing** | - | ⬜ |
+| **Progress tracking** | **Real-time parsing progress updates** | - | ⬜ |
 | Heart rate | HKQuantityTypeIdentifierHeartRate | - | ⬜ |
 | HRV | HKQuantityTypeIdentifierHeartRateVariabilitySDNN | - | ⬜ |
 | Steps | HKQuantityTypeIdentifierStepCount | - | ⬜ |
 | Sleep | HKCategoryTypeIdentifierSleepAnalysis | - | ⬜ |
 | Workouts | HKWorkout records | - | ⬜ |
+| **Timezone extraction** | **Parse timezone from metadata/timestamps** | - | ⬜ |
 | Data mapping | Apple types → unified schema | - | ⬜ |
+
+**Parser Requirements:**
+- **Use streaming XML parser** (e.g., `saxStream`, `expat-stream`, NOT `xml2js` full parse)
+- **Batch insert** every 10,000 records to database
+- **Progress updates** every 5% for UI
+- **Estimated time:** 30s for 100MB, 5min for 3GB
 
 **Apple Health Record Types:**
 ```xml
@@ -426,15 +435,88 @@ raw_uploads (
 )
 ```
 
-#### D5.2 Indexes & Performance
+#### D5.2 Timezone Normalization (CRITICAL)
+| Task | Description | Owner | Status |
+|------|-------------|-------|--------|
+| **UTC conversion** | **All timestamps stored in UTC** | - | ⬜ |
+| **Timezone metadata** | **Store original TZ in metadata column** | - | ⬜ |
+| **Device-specific parsers** | **Apple: parse TZ offset, Fitbit/Oura: assume UTC** | - | ⬜ |
+| **User timezone setting** | **Default timezone for display** | - | ⬜ |
+| **Sleep day calculation** | **Handle sleep crossing midnight in user TZ** | - | ⬜ |
+
+**Normalization Rules:**
+```typescript
+// Apple Health: "2025-01-15 10:30:00 -0500" → parse offset, convert to UTC
+// Fitbit: timestamps usually UTC already
+// Oura: UTC
+// Garmin: device local time, use user timezone setting
+// Samsung: local time, parse from metadata
+
+// Storage: ALWAYS timestamp with time zone (timestamptz in Postgres)
+// Display: Convert to user's preferred timezone
+```
+
+#### D5.3 Data Deduplication (CRITICAL)
+| Task | Description | Owner | Status |
+|------|-------------|-------|--------|
+| **Composite unique constraint** | **`(user_id, source_id, timestamp, metric_type)`** | - | ⬜ |
+| **Conflict resolution** | **ON CONFLICT DO NOTHING or UPDATE based on source priority** | - | ⬜ |
+| **Source priority settings** | **User can set priority: Apple > Fitbit > Oura** | - | ⬜ |
+| **Duplicate detection UI** | **Show warnings for overlapping data periods** | - | ⬜ |
+| **Merge strategy** | **Average vs Priority vs Latest** | - | ⬜ |
+
+**Deduplication Strategy:**
+```sql
+-- Create unique index to prevent duplicates
+CREATE UNIQUE INDEX idx_heart_rate_unique
+ON heart_rate (user_id, source_id, timestamp, metric_type);
+
+-- Handle conflicts during insert
+INSERT INTO heart_rate (user_id, source_id, timestamp, value, metric_type)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (user_id, source_id, timestamp, metric_type)
+DO NOTHING; -- or DO UPDATE SET value = EXCLUDED.value
+```
+
+#### D5.4 High-Volume Data Optimization (CRITICAL)
+| Task | Description | Owner | Status |
+|------|-------------|-------|--------|
+| **Table partitioning** | **Partition heart_rate by month** | - | ⬜ |
+| **TimescaleDB evaluation** | **Consider TimescaleDB for time-series** | - | ⬜ |
+| **Batch inserts** | **Insert 10K records per transaction** | - | ⬜ |
+| **Connection pooling** | **PgBouncer for connection management** | - | ⬜ |
+| **Aggregation tables** | **Pre-compute daily/hourly summaries** | - | ⬜ |
+
+**Performance Requirements:**
+- Handle 300K-1M heart rate records per user per month
+- Query response time <100ms for dashboard
+- Partition by month: `heart_rate_2025_01`, `heart_rate_2025_02`, etc.
+- Pre-aggregate for common queries (daily avg, min, max)
+
+```sql
+-- Partitioning example
+CREATE TABLE heart_rate (
+  id bigint,
+  user_id int,
+  timestamp timestamptz,
+  value int,
+  PRIMARY KEY (user_id, timestamp)
+) PARTITION BY RANGE (timestamp);
+
+-- Create monthly partitions
+CREATE TABLE heart_rate_2025_01 PARTITION OF heart_rate
+FOR VALUES FROM ('2025-01-01') TO ('2025-02-01');
+```
+
+#### D5.5 Indexes & Performance
 | Task | Description | Owner | Status |
 |------|-------------|-------|--------|
 | Time-based indexes | user_id + timestamp queries | - | ⬜ |
 | Composite indexes | Common query patterns | - | ⬜ |
 | Query optimization | EXPLAIN analysis | - | ⬜ |
-| Partitioning strategy | For scale (future) | - | ⬜ |
+| Index monitoring | Track index usage and size | - | ⬜ |
 
-#### D5.3 Data Access Layer
+#### D5.6 Data Access Layer
 | Task | Description | Owner | Status |
 |------|-------------|-------|--------|
 | Repository pattern | Data access abstraction | - | ⬜ |
@@ -453,8 +535,10 @@ raw_uploads (
 
 ## Milestone 6: Data Summary Dashboard
 **Duration:** 3-5 days
-**Status:** 🔵 Not Started
+**Status:** ✅ Complete
+**Actual Duration:** 1 day
 **Dependencies:** M5 Complete
+**Completion Date:** December 12, 2025
 
 ### Objectives
 - Build user-facing dashboard
@@ -467,48 +551,48 @@ raw_uploads (
 #### D6.1 Dashboard Layout
 | Task | Description | Owner | Status |
 |------|-------------|-------|--------|
-| Header | User info, logout | - | ⬜ |
-| Sync status cards | Per-device connection status | - | ⬜ |
-| Data summary cards | Metrics at a glance | - | ⬜ |
-| Navigation | Settings, add device | - | ⬜ |
+| Header | User info, logout | - | ✅ |
+| Sync status cards | Per-device connection status | - | ✅ |
+| Data summary cards | Metrics at a glance | - | ✅ |
+| Navigation | Settings, add device | - | ✅ |
 
 #### D6.2 Heart Rate Visualization
 | Task | Description | Owner | Status |
 |------|-------------|-------|--------|
-| Daily HR chart | Line chart with min/max/avg | - | ⬜ |
-| Weekly trend | 7-day overview | - | ⬜ |
-| Resting HR | Trend display | - | ⬜ |
-| Date picker | Range selection | - | ⬜ |
+| Daily HR chart | Line chart with min/max/avg | - | ✅ |
+| Weekly trend | 7-day overview | - | ✅ |
+| Resting HR | Trend display | - | ✅ |
+| Date picker | Range selection | - | ⬜ (Future) |
 
 #### D6.3 Sleep Summary
 | Task | Description | Owner | Status |
 |------|-------------|-------|--------|
-| Sleep duration | Bar chart by night | - | ⬜ |
-| Sleep stages | Stacked visualization | - | ⬜ |
-| Weekly average | Summary statistic | - | ⬜ |
-| Sleep score | If available from source | - | ⬜ |
+| Sleep duration | Bar chart by night | - | ✅ |
+| Sleep stages | Stacked visualization | - | ✅ |
+| Weekly average | Summary statistic | - | ✅ |
+| Sleep score | If available from source | - | ✅ |
 
 #### D6.4 Activity Summary
 | Task | Description | Owner | Status |
 |------|-------------|-------|--------|
-| Steps chart | Daily steps bar chart | - | ⬜ |
-| Weekly total | Steps summary | - | ⬜ |
-| Workout list | Recent activities | - | ⬜ |
-| Calorie summary | Burn tracking | - | ⬜ |
+| Steps chart | Daily steps bar chart | - | ✅ |
+| Weekly total | Steps summary | - | ✅ |
+| Workout list | Recent activities | - | ✅ |
+| Calorie summary | Burn tracking | - | ⬜ (Data available, UI pending) |
 
 #### D6.5 Data Export
 | Task | Description | Owner | Status |
 |------|-------------|-------|--------|
-| CSV export | Download data as CSV | - | ⬜ |
-| Date range filter | Export specific periods | - | ⬜ |
-| Data type filter | Select metrics to export | - | ⬜ |
+| CSV export | Download data as CSV | - | ✅ |
+| Date range filter | Export specific periods | - | ⬜ (Future) |
+| Data type filter | Select metrics to export | - | ⬜ (Future) |
 
 ### Exit Criteria
-- [ ] Dashboard loading with real user data
-- [ ] All charts rendering correctly
-- [ ] Responsive on mobile devices
-- [ ] CSV export functional
-- [ ] Last sync times accurate
+- [x] Dashboard loading with real user data
+- [x] All charts rendering correctly
+- [x] Responsive on mobile devices
+- [x] CSV export functional
+- [x] Last sync times accurate
 
 ---
 
@@ -521,7 +605,7 @@ raw_uploads (
 | **M3** | Cloud OAuth APIs | 5-7 days | M1, M2 | 🔵 Not Started |
 | **M4** | Manual Upload Support | 7-14 days | M1, M2 | 🔵 Not Started |
 | **M5** | Unified Data Model | 3-5 days | M3, M4 | 🔵 Not Started |
-| **M6** | Data Summary Dashboard | 3-5 days | M5 | 🔵 Not Started |
+| **M6** | Data Summary Dashboard | 3-5 days | M5 | ✅ Complete |
 
 **Total MVP Duration:** 3-5 weeks
 

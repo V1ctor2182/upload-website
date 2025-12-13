@@ -14,14 +14,17 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
     const dataSources = await getUserDataSources(userId);
 
-    const devices = dataSources.map((source) => ({
-      id: source.id,
-      type: source.type,
-      connection_method: source.connectionMethod,
-      connection_status: source.connectionStatus,
-      last_sync_at: source.lastSyncAt,
-      created_at: source.createdAt,
-    }));
+    // Filter to only show OAuth-connected devices (not manual uploads)
+    const devices = dataSources
+      .filter((source) => source.connectionMethod === 'oauth')
+      .map((source) => ({
+        id: source.id,
+        type: source.type,
+        connection_method: source.connectionMethod,
+        connection_status: source.connectionStatus,
+        last_sync_at: source.lastSyncAt,
+        created_at: source.createdAt,
+      }));
 
     res.json({
       success: true,

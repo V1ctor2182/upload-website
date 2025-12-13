@@ -46,3 +46,32 @@ export function authenticateToken(
     });
   }
 }
+
+/**
+ * Middleware to verify JWT token from query parameter (for OAuth redirects)
+ * Browser redirects can't set Authorization headers, so we accept token as query param
+ */
+export function authenticateTokenFromQuery(
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+): void {
+  const token = req.query.token as string;
+
+  if (!token) {
+    // Redirect to login page instead of JSON error for browser requests
+    const frontendUrl = process.env.CORS_ORIGIN || 'http://localhost:3000';
+    res.redirect(`${frontendUrl}/auth/login?error=authentication_required`);
+    return;
+  }
+
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET) as { userId: string };
+    req.userId = decoded.userId;
+    next();
+  } catch (error) {
+    // Redirect to login page instead of JSON error for browser requests
+    const frontendUrl = process.env.CORS_ORIGIN || 'http://localhost:3000';
+    res.redirect(`${frontendUrl}/auth/login?error=invalid_token`);
+  }
+}

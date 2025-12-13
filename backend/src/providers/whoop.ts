@@ -241,14 +241,19 @@ export class WhoopProvider implements OAuthProvider {
       throw new Error('No WHOOP data source found');
     }
 
-    const today = new Date().toISOString();
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    const yesterdayStr = yesterday.toISOString();
+    // Use last_sync_at to fetch only new data since last sync
+    // If never synced, default to last 7 days
+    const endDate = new Date();
+    const startDate = dataSource.lastSyncAt
+      ? new Date(dataSource.lastSyncAt)
+      : new Date(Date.now() - 7 * 24 * 60 * 60 * 1000); // 7 days ago
 
-    await this.fetchSleep(userId, sourceId, dataSource.oauthAccessToken, yesterdayStr, today);
-    await this.fetchRecovery(userId, sourceId, dataSource.oauthAccessToken, yesterdayStr, today);
-    await this.fetchWorkouts(userId, sourceId, dataSource.oauthAccessToken, yesterdayStr, today);
+    const startDateStr = startDate.toISOString();
+    const endDateStr = endDate.toISOString();
+
+    await this.fetchSleep(userId, sourceId, dataSource.oauthAccessToken, startDateStr, endDateStr);
+    await this.fetchRecovery(userId, sourceId, dataSource.oauthAccessToken, startDateStr, endDateStr);
+    await this.fetchWorkouts(userId, sourceId, dataSource.oauthAccessToken, startDateStr, endDateStr);
 
     await updateLastSync(sourceId);
   }

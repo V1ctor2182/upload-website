@@ -1,101 +1,255 @@
 'use client';
 
+import { Suspense, useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 import Button from '@/components/Button';
 import Card, { CardBody } from '@/components/Card';
-import Container from '@/components/Container';
+import { getAuthToken } from '@/lib/auth';
 
-export default function ConfirmationPage() {
-  const searchParams = useSearchParams();
-  const device = searchParams.get('device') || 'device';
-  const filename = searchParams.get('filename') || 'export.zip';
-  const deviceName = device.charAt(0).toUpperCase() + device.slice(1);
+const deviceNames: Record<string, { name: string; icon: string }> = {
+  apple: { name: 'Apple Health', icon: '🍎' },
+  garmin: { name: 'Garmin', icon: '🏃' },
+  samsung: { name: 'Samsung Health', icon: '📱' },
+  healthconnect: { name: 'Health Connect', icon: '💚' },
+  xiaomi: { name: 'Xiaomi Mi Fitness', icon: '⌚' },
+  polar: { name: 'Polar', icon: '❄️' },
+  suunto: { name: 'Suunto', icon: '🧭' },
+};
 
-  // Mock data - in real app this would come from API
-  const mockData = {
-    totalRecords: 15420,
-    breakdown: {
-      'Heart Rate': 8640,
-      'Sleep Sessions': 30,
-      'Steps': 720,
-      'Workouts': 15,
-      'HRV': 15,
-    },
-    dateRange: {
-      start: '2024-11-10',
-      end: '2025-12-10',
-    },
+interface UploadStats {
+  totalRecords: number;
+  breakdown: Array<{ category: string; count: number }>;
+  dateRange: {
+    start: string | null;
+    end: string | null;
   };
+}
 
-  return (
-    <main className="min-h-screen bg-gradient-to-b from-green-50 to-white py-12">
-      <Container maxWidth="lg">
-        {/* Success Header */}
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-20 h-20 bg-green-100 rounded-full mb-4">
-            <svg
-              className="w-10 h-10 text-green-600"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M5 13l4 4L19 7"
-              />
+function ConfirmationContent() {
+  const searchParams = useSearchParams();
+  const deviceId = searchParams.get('device') || 'apple';
+  const filename = searchParams.get('filename') || 'export.zip';
+  const uploadId = searchParams.get('uploadId');
+  const device = deviceNames[deviceId] || { name: 'Device', icon: '📱' };
+
+  const [stats, setStats] = useState<UploadStats | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    const fetchStats = async () => {
+      if (!uploadId) {
+        setError('No upload ID provided');
+        setLoading(false);
+        return;
+      }
+
+      try {
+        const token = getAuthToken();
+        if (!token) {
+          setError('Authentication required');
+          setLoading(false);
+          return;
+        }
+
+        const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+        const response = await fetch(`${apiUrl}/api/v1/upload/${uploadId}/stats`, {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+          },
+        });
+
+        if (!response.ok) {
+          throw new Error('Failed to fetch upload statistics');
+        }
+
+        const data = await response.json();
+        setStats({
+          totalRecords: data.data.total_records,
+          breakdown: data.data.breakdown,
+          dateRange: {
+            start: data.data.date_range.start,
+            end: data.data.date_range.end,
+          },
+        });
+      } catch (err: any) {
+        console.error('Error fetching stats:', err);
+        setError(err.message || 'Failed to load statistics');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchStats();
+  }, [uploadId]);
+
+  // Show loading state
+  if (loading) {
+    return (
+      <main className="min-h-screen bg-[var(--ivory)] flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-12 h-12 mx-auto mb-4 rounded-full border-4 border-[var(--columbia-blue)] border-t-transparent animate-spin" />
+          <p className="text-[var(--ink-secondary)]">Loading upload statistics...</p>
+        </div>
+      </main>
+    );
+  }
+
+  // Show error state
+  if (error || !stats) {
+    return (
+      <main className="min-h-screen bg-[var(--ivory)]">
+        <div className="fixed inset-0 pointer-events-none gradient-mesh" />
+        <nav className="relative z-10 border-b border-[var(--border-light)] bg-white/90 backdrop-blur-sm">
+          <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
+            <Link href="/" className="flex items-center gap-3 group">
+              <div className="w-10 h-10 rounded-lg overflow-hidden shadow-[var(--shadow-md)]">
+                <Image src="/logos/sea-logo.jpg" alt="SEA Lab" width={40} height={40} className="object-cover w-full h-full" />
+              </div>
+              <div className="flex flex-col">
+                <span className="font-display text-lg text-[var(--ink)] leading-tight">SEA Lab</span>
+                <span className="text-[11px] text-[var(--ink-tertiary)] tracking-wide">Columbia University</span>
+              </div>
+            </Link>
+          </div>
+        </nav>
+        <div className="relative z-10 max-w-3xl mx-auto px-6 py-12 text-center">
+          <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-[var(--error-light)] flex items-center justify-center">
+            <svg className="w-8 h-8 text-[var(--error)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
           </div>
-          <h1 className="text-4xl font-bold text-gray-900 mb-2">
-            Upload Successful!
+          <h1 className="font-display text-2xl text-[var(--ink)] mb-3">Unable to Load Statistics</h1>
+          <p className="text-[var(--ink-secondary)] mb-6">{error || 'Upload statistics not available'}</p>
+          <Link href="/devices"><Button>Back to Devices</Button></Link>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main className="min-h-screen bg-[var(--ivory)]">
+      {/* Subtle Background */}
+      <div className="fixed inset-0 pointer-events-none gradient-mesh" />
+
+      {/* Navigation */}
+      <nav className="relative z-10 border-b border-[var(--border-light)] bg-white/90 backdrop-blur-sm">
+        <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
+          <Link href="/" className="flex items-center gap-3 group">
+            <div className="w-10 h-10 rounded-lg overflow-hidden shadow-[var(--shadow-md)] group-hover:shadow-[var(--shadow-lg)] transition-shadow">
+              <Image
+                src="/logos/sea-logo.jpg"
+                alt="SEA Lab"
+                width={40}
+                height={40}
+                className="object-cover w-full h-full"
+              />
+            </div>
+            <div className="flex flex-col">
+              <span className="font-display text-lg text-[var(--ink)] leading-tight">SEA Lab</span>
+              <span className="text-[11px] text-[var(--ink-tertiary)] tracking-wide">Columbia University</span>
+            </div>
+          </Link>
+        </div>
+      </nav>
+
+      {/* Content */}
+      <div className="relative z-10 max-w-3xl mx-auto px-6 py-12">
+        {/* Success Header */}
+        <div className="text-center mb-10">
+          <div className="relative w-20 h-20 mx-auto mb-6">
+            {/* Success circle */}
+            <div className="absolute inset-0 rounded-full bg-[var(--success)] shadow-[var(--shadow-lg)]" />
+            <div className="absolute inset-0 rounded-full flex items-center justify-center">
+              <svg className="w-10 h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+              </svg>
+            </div>
+          </div>
+
+          <h1 className="font-display text-3xl md:text-4xl text-[var(--ink)] mb-3 animate-fade-in-up">
+            Upload <span className="text-[var(--success)]">Successful!</span>
           </h1>
-          <p className="text-xl text-gray-600">
-            Your {deviceName} data has been processed and is ready to view
+          <p className="text-[var(--ink-secondary)] text-lg animate-fade-in-up delay-100">
+            Your {device.name} data has been processed and is ready
           </p>
         </div>
 
         {/* Upload Summary */}
-        <Card className="mb-8">
-          <CardBody className="p-8">
-            <h2 className="text-2xl font-semibold mb-6">Upload Summary</h2>
+        <Card className="mb-6">
+          <CardBody className="p-6">
+            <h2 className="font-display text-xl text-[var(--ink)] mb-5">Upload Summary</h2>
 
-            <div className="grid md:grid-cols-2 gap-6 mb-6">
-              <div>
-                <p className="text-sm text-gray-600 mb-1">Device</p>
-                <p className="text-lg font-semibold">{deviceName}</p>
+            <div className="grid md:grid-cols-2 gap-4 mb-6">
+              <div className="flex items-center gap-3 p-3 rounded-lg bg-[var(--parchment)]">
+                <div className="w-10 h-10 rounded-lg bg-[var(--burgundy-pale)] flex items-center justify-center">
+                  <span className="text-lg">{device.icon}</span>
+                </div>
+                <div>
+                  <p className="text-[var(--ink-tertiary)] text-xs">Device</p>
+                  <p className="font-display text-[var(--ink)] text-sm">{device.name}</p>
+                </div>
               </div>
-              <div>
-                <p className="text-sm text-gray-600 mb-1">File</p>
-                <p className="text-lg font-semibold">{filename}</p>
+
+              <div className="flex items-center gap-3 p-3 rounded-lg bg-[var(--parchment)]">
+                <div className="w-10 h-10 rounded-lg bg-[var(--columbia-blue)]/10 flex items-center justify-center">
+                  <svg className="w-5 h-5 text-[var(--columbia-blue)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                  </svg>
+                </div>
+                <div>
+                  <p className="text-[var(--ink-tertiary)] text-xs">File</p>
+                  <p className="font-display text-[var(--ink)] text-sm truncate max-w-[180px]">{filename}</p>
+                </div>
               </div>
-              <div>
-                <p className="text-sm text-gray-600 mb-1">Date Range</p>
-                <p className="text-lg font-semibold">
-                  {mockData.dateRange.start} to {mockData.dateRange.end}
-                </p>
+
+              <div className="flex items-center gap-3 p-3 rounded-lg bg-[var(--parchment)]">
+                <div className="w-10 h-10 rounded-lg bg-[var(--gold-pale)] flex items-center justify-center">
+                  <svg className="w-5 h-5 text-[var(--gold)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
+                </div>
+                <div>
+                  <p className="text-[var(--ink-tertiary)] text-xs">Date Range</p>
+                  <p className="font-display text-[var(--ink)] text-sm">
+                    {stats.dateRange.start && stats.dateRange.end
+                      ? `${stats.dateRange.start} to ${stats.dateRange.end}`
+                      : 'Not available'}
+                  </p>
+                </div>
               </div>
-              <div>
-                <p className="text-sm text-gray-600 mb-1">Total Records</p>
-                <p className="text-lg font-semibold">
-                  {mockData.totalRecords.toLocaleString()}
-                </p>
+
+              <div className="flex items-center gap-3 p-3 rounded-lg bg-[var(--parchment)]">
+                <div className="w-10 h-10 rounded-lg bg-[var(--success-light)] flex items-center justify-center">
+                  <svg className="w-5 h-5 text-[var(--success)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                  </svg>
+                </div>
+                <div>
+                  <p className="text-[var(--ink-tertiary)] text-xs">Total Records</p>
+                  <p className="font-display text-[var(--ink)] text-sm">
+                    {stats.totalRecords.toLocaleString()}
+                  </p>
+                </div>
               </div>
             </div>
 
             {/* Data Breakdown */}
-            <div className="border-t border-gray-200 pt-6">
-              <h3 className="font-semibold mb-4">Data Categories</h3>
-              <div className="space-y-3">
-                {Object.entries(mockData.breakdown).map(([category, count]) => (
-                  <div key={category} className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="w-2 h-2 bg-blue-600 rounded-full"></div>
-                      <span className="text-gray-700">{category}</span>
+            <div className="pt-5 border-t border-[var(--border-light)]">
+              <h3 className="font-display text-[var(--ink)] text-sm mb-3">Data Categories</h3>
+              <div className="space-y-2">
+                {stats.breakdown.filter(item => item.count > 0).map((item, i) => (
+                  <div key={item.category} className="flex items-center justify-between py-1">
+                    <div className="flex items-center gap-2">
+                      <div className={`w-1.5 h-1.5 rounded-full ${
+                        i % 2 === 0 ? 'bg-[var(--burgundy)]' : 'bg-[var(--columbia-blue)]'
+                      }`} />
+                      <span className="text-[var(--ink-secondary)] text-sm">{item.category}</span>
                     </div>
-                    <span className="font-semibold text-gray-900">
-                      {count.toLocaleString()} records
+                    <span className="font-display text-[var(--ink)] text-sm">
+                      {item.count.toLocaleString()} records
                     </span>
                   </div>
                 ))}
@@ -105,26 +259,55 @@ export default function ConfirmationPage() {
         </Card>
 
         {/* Next Steps */}
-        <div className="grid md:grid-cols-2 gap-6 mb-8">
-          <Card>
-            <CardBody className="p-6">
-              <div className="text-4xl mb-3">📊</div>
-              <h3 className="text-xl font-semibold mb-2">View Your Dashboard</h3>
-              <p className="text-gray-600 mb-4">
-                See visualizations of your health data with charts and insights
+        <div className="grid md:grid-cols-2 gap-4 mb-6">
+          <Card hover accent="blue">
+            <CardBody className="p-5">
+              <div className="w-12 h-12 rounded-lg bg-[var(--columbia-blue)]/10 flex items-center justify-center mb-4">
+                <svg className="w-6 h-6 text-[var(--columbia-blue)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                </svg>
+              </div>
+              <h3 className="font-display text-lg text-[var(--ink)] mb-1.5">View Dashboard</h3>
+              <p className="text-[var(--ink-tertiary)] text-sm mb-4">
+                Explore visualizations of your health data with interactive charts
               </p>
               <Link href="/dashboard">
-                <Button className="w-full">Go to Dashboard</Button>
+                <Button variant="secondary" className="w-full">
+                  Go to Dashboard
+                </Button>
               </Link>
             </CardBody>
           </Card>
 
-          <Card>
-            <CardBody className="p-6">
-              <div className="text-4xl mb-3">➕</div>
-              <h3 className="text-xl font-semibold mb-2">Add More Devices</h3>
-              <p className="text-gray-600 mb-4">
-                Connect additional wearables to get a complete picture of your health
+          <Card hover accent="gold">
+            <CardBody className="p-5">
+              <div className="w-12 h-12 rounded-lg bg-[var(--gold-pale)] flex items-center justify-center mb-4">
+                <svg className="w-6 h-6 text-[var(--gold)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+              </div>
+              <h3 className="font-display text-lg text-[var(--ink)] mb-1.5">View Upload History</h3>
+              <p className="text-[var(--ink-tertiary)] text-sm mb-4">
+                See all your previous uploads and processing status
+              </p>
+              <Link href="/history">
+                <Button variant="outline" className="w-full">
+                  View History
+                </Button>
+              </Link>
+            </CardBody>
+          </Card>
+
+          <Card hover accent="burgundy">
+            <CardBody className="p-5">
+              <div className="w-12 h-12 rounded-lg bg-[var(--burgundy-pale)] flex items-center justify-center mb-4">
+                <svg className="w-6 h-6 text-[var(--burgundy)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                </svg>
+              </div>
+              <h3 className="font-display text-lg text-[var(--ink)] mb-1.5">Add More Devices</h3>
+              <p className="text-[var(--ink-tertiary)] text-sm mb-4">
+                Connect additional wearables to get a complete picture
               </p>
               <Link href="/devices">
                 <Button variant="outline" className="w-full">
@@ -135,36 +318,65 @@ export default function ConfirmationPage() {
           </Card>
         </div>
 
-        {/* Additional Information */}
-        <div className="bg-blue-50 rounded-lg p-6">
-          <h3 className="font-semibold text-lg mb-3">What Happens Next?</h3>
-          <ul className="space-y-2 text-gray-700">
-            <li className="flex gap-2">
-              <span className="text-blue-600">•</span>
-              <span>Your data is now stored securely in our database</span>
-            </li>
-            <li className="flex gap-2">
-              <span className="text-blue-600">•</span>
-              <span>The original file is kept for 90 days for re-processing if needed</span>
-            </li>
-            <li className="flex gap-2">
-              <span className="text-blue-600">•</span>
-              <span>You can export your data as CSV anytime from the dashboard</span>
-            </li>
-            <li className="flex gap-2">
-              <span className="text-blue-600">•</span>
-              <span>Upload new data anytime to keep your records up to date</span>
-            </li>
-          </ul>
-        </div>
+        {/* What's Next Info */}
+        <Card className="border-[var(--columbia-blue)]/20 bg-[var(--columbia-blue)]/5">
+          <CardBody className="p-5">
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-lg bg-[var(--columbia-blue)]/10 flex items-center justify-center flex-shrink-0">
+                <svg className="w-4 h-4 text-[var(--columbia-blue)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+              </div>
+              <div>
+                <h3 className="font-display text-[var(--ink)] mb-2 text-sm">What Happens Next?</h3>
+                <ul className="space-y-1.5 text-[var(--ink-secondary)] text-sm">
+                  <li className="flex items-center gap-2">
+                    <div className="w-1 h-1 rounded-full bg-[var(--columbia-blue)]" />
+                    Your data is now stored securely following IRB protocols
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <div className="w-1 h-1 rounded-full bg-[var(--columbia-blue)]" />
+                    Original file kept for 90 days for re-processing if needed
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <div className="w-1 h-1 rounded-full bg-[var(--columbia-blue)]" />
+                    Export your data as CSV anytime from the dashboard
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <div className="w-1 h-1 rounded-full bg-[var(--columbia-blue)]" />
+                    Upload new data anytime to keep your records current
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </CardBody>
+        </Card>
 
-        {/* Footer Actions */}
+        {/* Footer Link */}
         <div className="mt-8 text-center">
-          <Link href="/" className="text-blue-600 hover:underline">
-            ← Back to Home
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 text-[var(--ink-tertiary)] hover:text-[var(--columbia-blue)] transition-colors group text-sm"
+          >
+            <svg className="w-4 h-4 group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+            </svg>
+            Back to Home
           </Link>
         </div>
-      </Container>
+      </div>
     </main>
+  );
+}
+
+export default function ConfirmationPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-[var(--ivory)] flex items-center justify-center">
+        <div className="w-10 h-10 rounded-full border-2 border-[var(--columbia-blue)] border-t-transparent animate-spin" />
+      </div>
+    }>
+      <ConfirmationContent />
+    </Suspense>
   );
 }

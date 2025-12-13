@@ -505,61 +505,214 @@ Suunto App:
 │                                                     │
 │     [Try Again]  [Need Help?]                      │
 │                                                     │
-└─────────────────────────────────────────────────────┘
+└────────────────────────────────────────────────��────┘
 ```
 
 ---
 
 ## 4. Data Parsing & Processing
 
-### F4.1 Apple Health XML Parser
+### F4.1 Apple Health XML Parser (CRITICAL - Streaming Required)
 
-**Description:** Parse Apple Health export.xml files efficiently.
+**Description:** Parse Apple Health export.xml files efficiently for files ranging from 100MB to 3GB.
 
 **Technical Requirements:**
-- [ ] Stream-based XML parsing for large files
-- [ ] Handle files up to 500MB
-- [ ] Extract relevant record types only
-- [ ] Normalize timestamps to UTC
-- [ ] Handle timezone metadata
+- [ ] **Stream-based XML parsing** (SAX, not DOM) for large files
+- [ ] Handle files up to 3GB (typical user files: 100MB-500MB)
+- [ ] Extract relevant record types only (filter during parse)
+- [ ] **Normalize timestamps to UTC** (Apple includes timezone offsets)
+- [ ] **Memory limit: 512MB maximum**
+- [ ] **Batch database inserts** (10,000 records per transaction)
+- [ ] **Real-time progress updates** (every 5% for UI)
+- [ ] **Estimated processing time:** 30s for 100MB, 5min for 3GB
 
 **Parser Architecture:**
 ```
-┌─────────────┐     ┌─────────────┐     ┌─────────────┐
-│   Upload    │     │   Parser    │     │  Database   │
-│   Queue     │ ──> │   Worker    │ ──> │   Batch     │
-│             │     │             │     │   Insert    │
-└─────────────┘     └─────────────┘     └─────────────┘
-                          │
-                          ▼
-                    ┌─────────────┐
-                    │   Stream    │
-                    │   XML       │
-                    │   Reader    │
-                    └─────────────┘
+┌─────────────┐     ┌─────────────────┐     ┌─────────────┐
+│   Upload    │     │  Parser Worker  │     │  Database   │
+│   Queue     │ ──> │  (Background)   │ ──> │   Batch     │
+│             │     │                 │     │   Insert    │
+└─────────────┘     └─────────────────┘     └─────────────┘
+                            │
+                            ▼
+                    ┌──────────────────┐
+                    │   SAX Stream     │
+                    │   XML Parser     │
+                    │  (saxStream or   │
+                    │  expat-stream)   │
+                    └──────────────────┘
+                            │
+                            ▼
+                    ┌──────────────────┐
+                    │  Record Buffer   │
+                    │  (10K records)   │
+                    └──────────────────┘
 ```
 
-**Sample XML Parsing (pseudo-code):**
+**Libraries:**
+- **Recommended:** `saxStream` (Node.js) - proper streaming support
+- **Alternative:** `expat-stream` - C-based, faster
+- **DO NOT USE:** `xml2js`, `fast-xml-parser` (load entire file into memory)
+
+**Implementation Example:**
 ```javascript
-const parser = new StreamingXMLParser();
+import saxStream from 'sax-stream';
+import fs from 'fs';
+import { pipeline } from 'stream/promises';
 
-parser.on('Record', (record) => {
-  if (SUPPORTED_TYPES.includes(record.type)) {
-    const normalized = {
-      type: mapAppleType(record.type),
-      value: parseFloat(record.value),
-      unit: normalizeUnit(record.unit),
-      timestamp: parseAppleDate(record.startDate),
-      source: 'apple_health'
-    };
-    batch.add(normalized);
+async function parseAppleHealthExport(filePath, userId) {
+  const batchSize = 10000;
+  let recordBatch = [];
+  let totalRecords = 0;
+  let lastProgressUpdate = 0;
+
+  const saxParser = saxStream({
+    strict: true,
+    tag: ['Record', 'Workout']
+  });
+
+  const fileStream = fs.createReadStream(filePath, {
+    highWaterMark: 64 * 1024 // 64KB chunks
+  });
+
+  const fileSize = fs.statSync(filePath).size;
+  let bytesProcessed = 0;
+
+  saxParser.on('data', async (node) => {
+    bytesProcessed += Buffer.byteLength(JSON.stringify(node));
+
+    if (node.tag === 'Record') {
+      const record = parseHealthRecord(node.record, userId);
+      if (record) {
+        recordBatch.push(record);
+        totalRecords++;
+
+        // Batch insert every 10K records
+        if (recordBatch.length >= batchSize) {
+          await batchInsertRecords(recordBatch);
+          recordBatch = [];
+        }
+
+        // Progress update every 5%
+        const progress = (bytesProcessed / fileSize) * 100;
+        if (progress - lastProgressUpdate >= 5) {
+          await updateProgress(userId, progress);
+          lastProgressUpdate = progress;
+        }
+      }
+    } else if (node.tag === 'Workout') {
+      const workout = parseWorkoutRecord(node.workout, userId);
+      if (workout) {
+        await insertWorkout(workout);
+      }
+    }
+  });
+
+  await pipeline(fileStream, saxParser);
+
+  // Insert remaining records
+  if (recordBatch.length > 0) {
+    await batchInsertRecords(recordBatch);
   }
-});
 
-parser.on('Workout', (workout) => {
-  // Handle workout records
-});
+  return { totalRecords };
+}
+
+function parseHealthRecord(record, userId) {
+  const SUPPORTED_TYPES = {
+    'HKQuantityTypeIdentifierHeartRate': 'heart_rate',
+    'HKQuantityTypeIdentifierHeartRateVariabilitySDNN': 'hrv_sdnn',
+    'HKQuantityTypeIdentifierStepCount': 'steps',
+    'HKCategoryTypeIdentifierSleepAnalysis': 'sleep'
+  };
+
+  const metricType = SUPPORTED_TYPES[record.type];
+  if (!metricType) return null;
+
+  return {
+    userId,
+    sourceId: 'apple_health',
+    metricType,
+    timestamp: parseAppleTimestamp(record.startDate), // Converts to UTC
+    value: parseFloat(record.value),
+    unit: normalizeUnit(record.unit),
+    originalTimezone: extractTimezone(record.startDate),
+    metadata: {
+      device: record.device,
+      sourceName: record.sourceName,
+      sourceVersion: record.sourceVersion
+    }
+  };
+}
+
+function parseAppleTimestamp(appleDate) {
+  // Apple format: "2025-01-15 10:30:00 -0500"
+  // Parse and convert to UTC
+  const [datePart, timePart, offset] = appleDate.split(' ');
+  const [year, month, day] = datePart.split('-');
+  const [hour, minute, second] = timePart.split(':');
+
+  const offsetHours = parseInt(offset.slice(0, 3));
+  const offsetMinutes = parseInt(offset.slice(0, 1) + offset.slice(3, 5));
+
+  const localDate = new Date(year, month - 1, day, hour, minute, second);
+  const utcDate = new Date(localDate.getTime() - (offsetHours * 60 + offsetMinutes) * 60 * 1000);
+
+  return utcDate.toISOString();
+}
+
+function extractTimezone(appleDate) {
+  // Extract the timezone offset (e.g., "-0500")
+  return appleDate.split(' ')[2];
+}
+
+async function batchInsertRecords(records) {
+  // Use PostgreSQL COPY or multi-row INSERT
+  const query = `
+    INSERT INTO health_records
+    (user_id, source_id, metric_type, timestamp, value, unit, original_timezone, metadata)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+    ON CONFLICT (user_id, source_id, timestamp, metric_type) DO NOTHING
+  `;
+
+  // Execute as transaction for performance
+  await db.transaction(async (tx) => {
+    for (const record of records) {
+      await tx.query(query, [
+        record.userId,
+        record.sourceId,
+        record.metricType,
+        record.timestamp,
+        record.value,
+        record.unit,
+        record.originalTimezone,
+        JSON.stringify(record.metadata)
+      ]);
+    }
+  });
+}
 ```
+
+**Performance Optimizations:**
+1. **Memory Management:**
+   - Stream processing (don't load entire file)
+   - Clear batch buffer after each insert
+   - Use `highWaterMark` to control memory usage
+
+2. **Database Performance:**
+   - Batch inserts (10K records/transaction)
+   - Use `ON CONFLICT DO NOTHING` for deduplication
+   - Consider PostgreSQL `COPY` for even faster bulk inserts
+
+3. **Progress Tracking:**
+   - Track bytes processed vs file size
+   - Update UI every 5% (not every record)
+   - Store progress in Redis/DB for resumability
+
+4. **Error Handling:**
+   - Catch parsing errors per record (don't fail entire file)
+   - Log malformed records for debugging
+   - Continue processing on individual record failures
 
 ---
 

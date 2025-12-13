@@ -2,135 +2,258 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import Button from '@/components/Button';
-import Card, { CardBody, CardHeader } from '@/components/Card';
-import Container from '@/components/Container';
+import Card, { CardBody } from '@/components/Card';
+import { getAuthToken, redirectToLogin } from '@/lib/auth';
 
 const oauthDevices = [
-  { id: 'fitbit', name: 'Fitbit', icon: '⌚', color: 'bg-teal-100' },
-  { id: 'oura', name: 'Oura Ring', icon: '💍', color: 'bg-purple-100' },
-  { id: 'whoop', name: 'WHOOP', icon: '⌚', color: 'bg-red-100' },
-  { id: 'googlefit', name: 'Google Fit', icon: '📱', color: 'bg-green-100' },
+  { id: 'fitbit', name: 'Fitbit', logo: '/logos/fitbit-logo.jpg', desc: 'Trackers, Sense, Versa, Charge' },
+  { id: 'oura', name: 'Oura Ring', logo: '/logos/oura-logo.png', desc: 'Gen 2, Gen 3, Horizon' },
+  { id: 'whoop', name: 'WHOOP', logo: '/logos/whoop-logo.png', desc: 'WHOOP 4.0, 3.0' },
+  { id: 'googlefit', name: 'Google Fit', logo: '/logos/googlefit-logo.png', desc: 'Android ecosystem' },
 ];
 
 const uploadDevices = [
-  { id: 'apple', name: 'Apple Health', icon: '🍎', format: 'ZIP (XML)' },
-  { id: 'healthconnect', name: 'Health Connect', icon: '🤖', format: 'ZIP (JSON)' },
-  { id: 'garmin', name: 'Garmin', icon: '⌚', format: '.FIT files' },
-  { id: 'samsung', name: 'Samsung Health', icon: '📱', format: 'ZIP (CSV)' },
-  { id: 'xiaomi', name: 'Xiaomi Mi Fitness', icon: '⌚', format: 'JSON/CSV' },
-  { id: 'polar', name: 'Polar', icon: '⌚', format: 'TCX/CSV' },
-  { id: 'suunto', name: 'Suunto', icon: '⌚', format: 'GPX/CSV' },
+  { id: 'apple', name: 'Apple Health', logo: '/logos/applehealth-logo.webp', format: 'ZIP export', accent: 'burgundy' },
+  { id: 'healthconnect', name: 'Health Connect', logo: '/logos/googlefit-logo.png', format: 'JSON export', accent: 'blue' },
+  { id: 'garmin', name: 'Garmin', logo: '/logos/garmin-logo.png', format: '.FIT files', accent: 'burgundy' },
+  { id: 'samsung', name: 'Samsung Health', logo: '/logos/samsung-logo.webp', format: 'CSV export', accent: 'blue' },
+  { id: 'xiaomi', name: 'Xiaomi Mi Fitness', logo: '/logos/garmin-logo.png', format: 'JSON/CSV', accent: 'burgundy' },
+  { id: 'polar', name: 'Polar', logo: '/logos/polar-logo.png', format: 'TCX/CSV', accent: 'blue' },
+  { id: 'suunto', name: 'Suunto', logo: '/logos/polar-logo.png', format: 'GPX/CSV', accent: 'burgundy' },
 ];
 
 export default function DevicesPage() {
   const [selectedTab, setSelectedTab] = useState<'oauth' | 'upload'>('oauth');
 
+  // Handle OAuth connection
+  const handleOAuthConnect = (deviceId: string) => {
+    const token = getAuthToken();
+
+    if (!token) {
+      // Redirect to login with return URL
+      redirectToLogin(`/devices?connect=${deviceId}`);
+      return;
+    }
+
+    // Initiate OAuth flow with token as query parameter
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+    window.location.href = `${apiUrl}/api/v1/oauth/${deviceId}/authorize?token=${token}`;
+  };
+
   return (
-    <main className="min-h-screen bg-gradient-to-b from-blue-50 to-white py-12">
-      <Container>
-        {/* Header */}
-        <div className="text-center mb-12">
-          <Link href="/" className="inline-block mb-6 text-blue-600 hover:underline">
-            ← Back to Home
+    <main className="min-h-screen bg-[var(--ivory)]">
+      {/* Subtle Background */}
+      <div className="fixed inset-0 pointer-events-none gradient-mesh" />
+
+      {/* Navigation */}
+      <nav className="relative z-10 border-b border-[var(--border-light)] bg-white/90 backdrop-blur-sm">
+        <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
+          <Link href="/" className="flex items-center gap-3 group">
+            <div className="w-10 h-10 rounded-lg overflow-hidden shadow-[var(--shadow-md)] group-hover:shadow-[var(--shadow-lg)] transition-shadow">
+              <Image
+                src="/logos/sea-logo.jpg"
+                alt="SEA Lab"
+                width={40}
+                height={40}
+                className="object-cover w-full h-full"
+              />
+            </div>
+            <div className="flex flex-col">
+              <span className="font-display text-lg text-[var(--ink)] leading-tight">SEA Lab</span>
+              <span className="text-[11px] text-[var(--ink-tertiary)] tracking-wide">Columbia University</span>
+            </div>
           </Link>
-          <h1 className="text-4xl font-bold text-gray-900 mb-4">
-            Connect Your Devices
+          <div className="flex items-center gap-3">
+            <Link href="/history">
+              <Button variant="ghost" size="sm">History</Button>
+            </Link>
+            <Link href="/dashboard">
+              <Button variant="ghost" size="sm">Dashboard</Button>
+            </Link>
+            <Link href="/auth/login" className="text-[var(--ink-secondary)] hover:text-[var(--columbia-blue)] transition-colors font-medium text-sm">
+              Sign In
+            </Link>
+            <Link href="/auth/register">
+              <Button size="sm">Get Started</Button>
+            </Link>
+          </div>
+        </div>
+      </nav>
+
+      {/* Content */}
+      <div className="relative z-10 max-w-5xl mx-auto px-6 py-12">
+        {/* Header */}
+        <div className="text-center mb-10">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 text-[var(--ink-tertiary)] hover:text-[var(--columbia-blue)] transition-colors mb-6 group text-sm"
+          >
+            <svg className="w-4 h-4 group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+            </svg>
+            Back to Home
+          </Link>
+          <h1 className="font-display text-3xl md:text-4xl text-[var(--ink)] mb-3">
+            Connect Your <span className="text-[var(--columbia-blue)]">Devices</span>
           </h1>
-          <p className="text-xl text-gray-600 max-w-2xl mx-auto">
-            Choose your wearable device or health platform to start collecting data
+          <p className="text-[var(--ink-secondary)] text-lg max-w-xl mx-auto">
+            Choose your wearable platform to start contributing health data
           </p>
         </div>
 
         {/* Tabs */}
-        <div className="flex justify-center mb-8">
-          <div className="inline-flex rounded-lg border border-gray-200 p-1 bg-white">
+        <div className="flex justify-center mb-10">
+          <div className="inline-flex rounded-lg p-1 bg-white border border-[var(--border-light)] shadow-[var(--shadow-sm)]">
             <button
               onClick={() => setSelectedTab('oauth')}
-              className={`px-6 py-2 rounded-md transition-colors ${
+              className={`px-5 py-2.5 rounded-md font-semibold text-sm transition-all duration-200 ${
                 selectedTab === 'oauth'
-                  ? 'bg-blue-600 text-white'
-                  : 'text-gray-600 hover:bg-gray-100'
+                  ? 'bg-[var(--columbia-blue)] text-white shadow-[var(--shadow-sm)]'
+                  : 'text-[var(--ink-secondary)] hover:text-[var(--columbia-blue)]'
               }`}
             >
-              OAuth Connect
+              <span className="flex items-center gap-2">
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                </svg>
+                OAuth Connect
+              </span>
             </button>
             <button
               onClick={() => setSelectedTab('upload')}
-              className={`px-6 py-2 rounded-md transition-colors ${
+              className={`px-5 py-2.5 rounded-md font-semibold text-sm transition-all duration-200 ${
                 selectedTab === 'upload'
-                  ? 'bg-blue-600 text-white'
-                  : 'text-gray-600 hover:bg-gray-100'
+                  ? 'bg-[var(--burgundy)] text-white shadow-[var(--shadow-sm)]'
+                  : 'text-[var(--ink-secondary)] hover:text-[var(--columbia-blue)]'
               }`}
             >
-              Manual Upload
+              <span className="flex items-center gap-2">
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                </svg>
+                Manual Upload
+              </span>
             </button>
           </div>
         </div>
 
         {/* OAuth Devices */}
         {selectedTab === 'oauth' && (
-          <div>
+          <div className="animate-fade-in">
             <div className="mb-6">
-              <h2 className="text-2xl font-bold text-gray-900 mb-2">
-                Automatic Sync (OAuth)
-              </h2>
-              <p className="text-gray-600">
-                Connect once and your data will sync automatically
+              <div className="flex items-center gap-2 mb-1">
+                <div className="w-2 h-2 rounded-full bg-[var(--columbia-blue)]" />
+                <h2 className="font-display text-xl text-[var(--ink)]">Automatic Sync</h2>
+              </div>
+              <p className="text-[var(--ink-tertiary)] text-sm ml-4">
+                Connect once and your data syncs automatically every day
               </p>
             </div>
 
-            <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="grid md:grid-cols-2 gap-5 mb-8">
               {oauthDevices.map((device) => (
-                <Card key={device.id} hover className="cursor-pointer">
-                  <CardHeader className={`${device.color} border-b-0`}>
-                    <div className="text-5xl text-center">{device.icon}</div>
-                  </CardHeader>
-                  <CardBody className="text-center">
-                    <h3 className="font-semibold text-lg mb-2">{device.name}</h3>
-                    <p className="text-sm text-gray-600 mb-4">OAuth 2.0</p>
-                    <Button className="w-full">Connect</Button>
+                <Card key={device.id} hover accent="blue" className="group">
+                  <CardBody className="p-5">
+                    <div className="flex items-start gap-4">
+                      <div className="w-14 h-14 rounded-lg bg-[var(--linen)] flex items-center justify-center group-hover:scale-105 transition-transform duration-200 overflow-hidden p-2">
+                        <Image
+                          src={device.logo}
+                          alt={device.name}
+                          width={56}
+                          height={56}
+                          className="object-contain w-full h-full"
+                        />
+                      </div>
+                      <div className="flex-1">
+                        <h3 className="font-display text-lg text-[var(--ink)] mb-0.5">{device.name}</h3>
+                        <p className="text-[var(--ink-tertiary)] text-sm mb-3">{device.desc}</p>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          className="w-full"
+                          onClick={() => handleOAuthConnect(device.id)}
+                        >
+                          Connect with {device.name}
+                        </Button>
+                      </div>
+                    </div>
                   </CardBody>
                 </Card>
               ))}
             </div>
 
-            <div className="mt-8 p-6 bg-blue-50 rounded-lg">
-              <h3 className="font-semibold text-lg mb-2">How OAuth Works</h3>
-              <ol className="list-decimal list-inside space-y-2 text-gray-700">
-                <li>Click "Connect" on your device</li>
-                <li>You'll be redirected to authorize access</li>
-                <li>We'll automatically fetch your last 30 days of data</li>
-                <li>Data will sync continuously</li>
-              </ol>
-            </div>
+            <Card className="border-[var(--columbia-blue)]/20 bg-[var(--columbia-blue)]/5">
+              <CardBody className="p-5">
+                <div className="flex items-start gap-3">
+                  <div className="w-9 h-9 rounded-lg bg-[var(--columbia-blue)]/10 flex items-center justify-center flex-shrink-0">
+                    <svg className="w-4 h-4 text-[var(--columbia-blue)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                  </div>
+                  <div>
+                    <h3 className="font-display text-[var(--ink)] mb-2 text-sm">How OAuth Works</h3>
+                    <ol className="space-y-1.5 text-[var(--ink-secondary)] text-sm">
+                      <li className="flex items-center gap-2">
+                        <span className="w-5 h-5 rounded-full bg-[var(--columbia-blue)]/10 text-[var(--columbia-blue)] text-xs flex items-center justify-center font-semibold">1</span>
+                        Click "Connect" on your device
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <span className="w-5 h-5 rounded-full bg-[var(--columbia-blue)]/10 text-[var(--columbia-blue)] text-xs flex items-center justify-center font-semibold">2</span>
+                        Authorize access on the device's website
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <span className="w-5 h-5 rounded-full bg-[var(--columbia-blue)]/10 text-[var(--columbia-blue)] text-xs flex items-center justify-center font-semibold">3</span>
+                        We fetch your last 30 days of data automatically
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <span className="w-5 h-5 rounded-full bg-[var(--columbia-blue)]/10 text-[var(--columbia-blue)] text-xs flex items-center justify-center font-semibold">4</span>
+                        New data syncs daily without any action needed
+                      </li>
+                    </ol>
+                  </div>
+                </div>
+              </CardBody>
+            </Card>
           </div>
         )}
 
         {/* Manual Upload Devices */}
         {selectedTab === 'upload' && (
-          <div>
+          <div className="animate-fade-in">
             <div className="mb-6">
-              <h2 className="text-2xl font-bold text-gray-900 mb-2">
-                Manual Data Upload
-              </h2>
-              <p className="text-gray-600">
-                Export your data from the app and upload it here
+              <div className="flex items-center gap-2 mb-1">
+                <div className="w-2 h-2 rounded-full bg-[var(--burgundy)]" />
+                <h2 className="font-display text-xl text-[var(--ink)]">Manual Data Upload</h2>
+              </div>
+              <p className="text-[var(--ink-tertiary)] text-sm ml-4">
+                Export data from your app and upload it here
               </p>
             </div>
 
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
               {uploadDevices.map((device) => (
-                <Card key={device.id} hover>
-                  <CardBody>
-                    <div className="flex items-start gap-4">
-                      <div className="text-4xl">{device.icon}</div>
-                      <div className="flex-1">
-                        <h3 className="font-semibold text-lg mb-1">{device.name}</h3>
-                        <p className="text-sm text-gray-600 mb-3">{device.format}</p>
+                <Card key={device.id} hover accent={device.accent === 'burgundy' ? 'burgundy' : 'blue'} className="group">
+                  <CardBody className="p-4">
+                    <div className="flex items-start gap-3">
+                      <div className="w-12 h-12 rounded-lg bg-[var(--linen)] flex items-center justify-center group-hover:scale-105 transition-transform duration-200 overflow-hidden p-2">
+                        <Image
+                          src={device.logo}
+                          alt={device.name}
+                          width={48}
+                          height={48}
+                          className="object-contain w-full h-full"
+                        />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <h3 className="font-display text-[var(--ink)] mb-0.5">{device.name}</h3>
+                        <p className={`text-xs mb-2.5 font-medium ${device.accent === 'burgundy' ? 'text-[var(--burgundy)]' : 'text-[var(--columbia-blue)]'}`}>
+                          {device.format}
+                        </p>
                         <Link href={`/upload?device=${device.id}`}>
                           <Button variant="outline" size="sm" className="w-full">
-                            Upload Data
+                            Upload
                           </Button>
                         </Link>
                       </div>
@@ -140,36 +263,51 @@ export default function DevicesPage() {
               ))}
             </div>
 
-            <div className="mt-8 grid md:grid-cols-2 gap-6">
-              <div className="p-6 bg-green-50 rounded-lg">
-                <h3 className="font-semibold text-lg mb-2">Export Instructions</h3>
-                <p className="text-gray-700 text-sm">
-                  Each device has a different export process. After selecting a device,
-                  we'll provide step-by-step instructions on how to export your data.
-                </p>
-              </div>
-              <div className="p-6 bg-yellow-50 rounded-lg">
-                <h3 className="font-semibold text-lg mb-2">File Formats</h3>
-                <p className="text-gray-700 text-sm">
-                  We support ZIP, FIT, CSV, XML, TCX, and GPX files. File size limit is 100MB.
-                  Processing typically takes less than 1 minute.
-                </p>
-              </div>
+            <div className="grid md:grid-cols-2 gap-4">
+              <Card className="border-[var(--burgundy)]/20 bg-[var(--burgundy-pale)]">
+                <CardBody className="p-4">
+                  <div className="flex items-start gap-3">
+                    <span className="text-xl">📋</span>
+                    <div>
+                      <h3 className="font-display text-[var(--ink)] mb-1 text-sm">Export Instructions</h3>
+                      <p className="text-[var(--ink-tertiary)] text-sm">
+                        Each device has a different export process. We'll guide you through it after selecting your device.
+                      </p>
+                    </div>
+                  </div>
+                </CardBody>
+              </Card>
+              <Card className="border-[var(--columbia-blue)]/20 bg-[var(--columbia-blue)]/5">
+                <CardBody className="p-4">
+                  <div className="flex items-start gap-3">
+                    <span className="text-xl">📦</span>
+                    <div>
+                      <h3 className="font-display text-[var(--ink)] mb-1 text-sm">Supported Formats</h3>
+                      <p className="text-[var(--ink-tertiary)] text-sm">
+                        ZIP, FIT, CSV, XML, TCX, GPX, JSON. Max file size: 100MB.
+                      </p>
+                    </div>
+                  </div>
+                </CardBody>
+              </Card>
             </div>
           </div>
         )}
 
-        {/* Call to Action */}
-        <div className="mt-12 text-center p-8 bg-gradient-to-r from-blue-600 to-blue-700 rounded-lg text-white">
-          <h2 className="text-2xl font-bold mb-2">Need Help?</h2>
-          <p className="mb-4">
-            Check our documentation for detailed export instructions for each device
-          </p>
-          <Button className="bg-white text-blue-600 hover:bg-gray-100">
-            View Documentation
-          </Button>
-        </div>
-      </Container>
+        {/* Help CTA */}
+        <Card className="mt-10 overflow-hidden">
+          <div className="relative">
+            <div className="absolute inset-0 bg-gradient-to-r from-[var(--burgundy-pale)] via-transparent to-[var(--columbia-blue)]/5" />
+            <CardBody className="relative p-8 text-center">
+              <h2 className="font-display text-xl text-[var(--ink)] mb-2">Need Help?</h2>
+              <p className="text-[var(--ink-tertiary)] mb-5 text-sm">
+                Check our documentation for detailed export instructions
+              </p>
+              <Button variant="outline">View Documentation</Button>
+            </CardBody>
+          </div>
+        </Card>
+      </div>
     </main>
   );
 }

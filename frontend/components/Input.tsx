@@ -16,19 +16,37 @@ export default function Input({
   return (
     <div className="w-full">
       {label && (
-        <label className="block text-sm font-medium text-gray-700 mb-1">
+        <label className="block text-sm font-medium text-[var(--ink-secondary)] mb-1.5">
           {label}
         </label>
       )}
       <input
-        className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
-          error ? 'border-red-500' : 'border-gray-300'
-        } ${className}`}
+        className={`
+          w-full px-4 py-2.5
+          bg-white
+          border rounded-md
+          text-[var(--ink)]
+          placeholder:text-[var(--ink-muted)]
+          focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-[var(--ivory)]
+          transition-all duration-200
+          ${error
+            ? 'border-[var(--error)] focus:ring-[var(--error)]'
+            : 'border-[var(--border-medium)] hover:border-[var(--border-dark)] focus:border-[var(--columbia-blue)] focus:ring-[var(--columbia-blue)]'
+          }
+          ${className}
+        `}
         {...props}
       />
-      {error && <p className="mt-1 text-sm text-red-600">{error}</p>}
+      {error && (
+        <p className="mt-1.5 text-sm text-[var(--error)] flex items-center gap-1.5">
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          {error}
+        </p>
+      )}
       {helperText && !error && (
-        <p className="mt-1 text-sm text-gray-500">{helperText}</p>
+        <p className="mt-1.5 text-sm text-[var(--ink-tertiary)]">{helperText}</p>
       )}
     </div>
   );

@@ -19,8 +19,11 @@ export async function parseAppleHealth(
   const zip = new AdmZip(filePath);
   const zipEntries = zip.getEntries();
 
-  // Find export.xml
-  const exportXML = zipEntries.find((entry) => entry.entryName === 'export.xml');
+  // Find export.xml (can be in root or apple_health_export folder)
+  const exportXML = zipEntries.find((entry) =>
+    entry.entryName === 'export.xml' ||
+    entry.entryName === 'apple_health_export/export.xml'
+  );
   if (!exportXML) {
     throw new Error('export.xml not found in ZIP file');
   }

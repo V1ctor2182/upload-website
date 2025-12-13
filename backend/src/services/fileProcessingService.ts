@@ -81,7 +81,7 @@ export async function updateUploadStatus(
   recordsProcessed?: number,
   errorMessage?: string
 ): Promise<void> {
-  const updates: string[] = ['status = $1', 'updated_at = NOW()'];
+  const updates: string[] = ['status = $1'];
   const values: any[] = [status];
   let paramIndex = 2;
 

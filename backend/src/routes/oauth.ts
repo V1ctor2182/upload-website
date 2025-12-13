@@ -1,5 +1,5 @@
 import express, { Request, Response } from 'express';
-import { authenticateToken, AuthRequest } from '../middleware/auth';
+import { authenticateToken, authenticateTokenFromQuery, AuthRequest } from '../middleware/auth';
 import { fitbitProvider } from '../providers/fitbit';
 import { ouraProvider } from '../providers/oura';
 import { whoopProvider } from '../providers/whoop';
@@ -20,8 +20,9 @@ const providers: Record<ProviderType, OAuthProvider> = {
 /**
  * GET /api/v1/oauth/:provider/authorize
  * Initiate OAuth flow for a provider
+ * Accepts token as query param since browser redirects can't set headers
  */
-router.get('/:provider/authorize', authenticateToken, (req: AuthRequest, res: Response) => {
+router.get('/:provider/authorize', authenticateTokenFromQuery, (req: AuthRequest, res: Response) => {
   const provider = req.params.provider as ProviderType;
   const userId = req.userId!;
 

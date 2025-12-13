@@ -230,14 +230,19 @@ export class OuraProvider implements OAuthProvider {
       throw new Error('No Oura data source found');
     }
 
-    const today = new Date().toISOString().split('T')[0];
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    const yesterdayStr = yesterday.toISOString().split('T')[0];
+    // Use last_sync_at to fetch only new data since last sync
+    // If never synced, default to last 7 days
+    const endDate = new Date();
+    const startDate = dataSource.lastSyncAt
+      ? new Date(dataSource.lastSyncAt)
+      : new Date(Date.now() - 7 * 24 * 60 * 60 * 1000); // 7 days ago
 
-    await this.fetchSleep(userId, sourceId, dataSource.oauthAccessToken, yesterdayStr, today);
-    await this.fetchActivity(userId, sourceId, dataSource.oauthAccessToken, yesterdayStr, today);
-    await this.fetchHeartRate(userId, sourceId, dataSource.oauthAccessToken, yesterdayStr, today);
+    const startDateStr = startDate.toISOString().split('T')[0];
+    const endDateStr = endDate.toISOString().split('T')[0];
+
+    await this.fetchSleep(userId, sourceId, dataSource.oauthAccessToken, startDateStr, endDateStr);
+    await this.fetchActivity(userId, sourceId, dataSource.oauthAccessToken, startDateStr, endDateStr);
+    await this.fetchHeartRate(userId, sourceId, dataSource.oauthAccessToken, startDateStr, endDateStr);
 
     await updateLastSync(sourceId);
   }

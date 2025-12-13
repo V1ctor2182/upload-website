@@ -296,13 +296,83 @@ A web-based platform that enables researchers and health enthusiasts to collect,
 
 ## 10. Risks & Mitigations
 
+### 10.1 Critical Technical Risks
+
 | Risk | Impact | Likelihood | Mitigation |
 |------|--------|------------|------------|
-| API rate limits (Fitbit/Oura/WHOOP) | High | Medium | Implement queuing, respect limits |
-| Apple Health XML format changes | Medium | Low | Version detection, flexible parser |
-| User drops off during export flow | High | High | Clear instructions, video guides |
-| OAuth token expiration | Medium | High | Auto-refresh logic |
-| Large file upload timeouts | Medium | Medium | Chunked uploads, progress feedback |
+| **Large file parsing (Apple Health XML 100MB-3GB)** | **High** | **High** | Streaming XML parser (SAX, not DOM), chunked processing, background jobs, progress tracking |
+| **Timezone inconsistencies across devices** | **High** | **High** | Normalize all timestamps to UTC internally, preserve original TZ in metadata, device-specific parsing rules |
+| **Data deduplication (multiple sources, overlapping data)** | **High** | **High** | Composite unique keys `(user_id, source_id, timestamp, metric_type)`, source priority rules, conflict resolution UI |
+| **High-volume time-series data (300K-1M HR/month)** | **High** | **High** | PostgreSQL partitioning by month, TimescaleDB for scale, dashboard aggregation queries, optional downsampling |
+
+### 10.2 Parsing & Format Risks
+
+| Risk | Impact | Likelihood | Mitigation |
+|------|--------|------------|------------|
+| Apple Health XML format changes | Medium | Low | Version detection, flexible parser, fallback strategies |
+| Garmin FIT binary format variations | Medium | Medium | Use official SDK (garmin-fit-sdk), handle multiple FIT versions |
+| Samsung export format inconsistencies | Medium | Medium | Parse both JSON and CSV variants, locale-aware CSV parsing |
+| Corrupted or incomplete upload files | Medium | High | File validation, checksum verification, partial import support |
+| Memory overflow on large file parsing | High | Medium | Stream-based parsers, memory limits, chunked processing |
+
+### 10.3 Integration & API Risks
+
+| Risk | Impact | Likelihood | Mitigation |
+|------|--------|------------|------------|
+| API rate limits (Fitbit/Oura/WHOOP) | High | Medium | Implement queuing, respect limits, exponential backoff, user notification |
+| OAuth token expiration | Medium | High | Auto-refresh logic, token refresh 5min before expiry, graceful re-auth |
+| API breaking changes | Medium | Low | API version pinning, changelog monitoring, defensive parsing |
+| OAuth approval delays (developer accounts) | High | Medium | Start registration in M1, prepare backup test accounts |
+
+### 10.4 User Experience Risks
+
+| Risk | Impact | Likelihood | Mitigation |
+|------|--------|------------|------------|
+| User drops off during export flow | High | High | Clear instructions, video guides, device-specific walkthroughs, export templates |
+| Large file upload timeouts | Medium | Medium | Chunked uploads, resumable uploads, progress feedback, compress before upload |
+| Upload processing takes too long | High | Medium | Background job processing, email notification when complete, progress page |
+| Confusion from duplicate/conflicting data | Medium | Medium | UI warnings, source priority settings, data reconciliation dashboard |
+
+### 10.5 Performance & Scale Risks
+
+| Risk | Impact | Likelihood | Mitigation |
+|------|--------|------------|------------|
+| Database query performance degradation | High | Medium | Proper indexing, table partitioning, query optimization, caching layer |
+| Dashboard slow to load with large datasets | Medium | High | Pre-aggregated daily/hourly summaries, pagination, lazy loading |
+| Concurrent upload processing bottleneck | Medium | Low | Queue-based job processing (Bull/BeeQueue), horizontal worker scaling |
+| S3 storage costs for raw uploads | Medium | Medium | Lifecycle policies (archive after 90 days), compression, user limits |
+
+### 10.6 Security & Privacy Risks
+
+| Risk | Impact | Likelihood | Mitigation |
+|------|--------|------------|------------|
+| OAuth token leakage | High | Low | Encrypt tokens at rest (AES-256), secure key management (AWS KMS), no tokens in logs |
+| Uploaded files contain PII beyond health data | Medium | Medium | Privacy policy disclosure, file scanning for sensitive data, user data controls |
+| GDPR compliance gaps | High | Low | Data deletion capability, export functionality, consent management, legal review |
+
+### 10.7 Risk Priority Matrix
+
+```
+Impact vs Likelihood Matrix:
+
+High Impact, High Likelihood (CRITICAL - Address in MVP):
+- Large file parsing (Apple Health XML)
+- Timezone inconsistencies
+- Data deduplication
+- High-volume time-series data
+- User drop-off during export
+- Dashboard load performance
+
+High Impact, Medium Likelihood (Important):
+- API rate limits
+- Memory overflow
+- OAuth approval delays
+- Database query performance
+
+Medium Impact, High Likelihood (Monitor):
+- Corrupted upload files
+- Upload processing delays
+```
 
 ---
 

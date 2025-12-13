@@ -46,3 +46,6 @@ coverage/
 
 # OAuth tokens (encrypted but still exclude)
 tokens/
+
+# Large export files
+apple_health_export/*.xml

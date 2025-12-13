@@ -1,0 +1,25 @@
+{
+  "dataType": "Steps",
+  "records": [
+    {
+      "metadata": {
+        "id": "test-steps-1",
+        "dataOrigin": "com.xiaomi.hm.health",
+        "lastModifiedTime": "2025-12-10T10:00:00Z"
+      },
+      "startTime": "2025-12-10T00:00:00Z",
+      "endTime": "2025-12-10T23:59:59Z",
+      "count": 10542
+    },
+    {
+      "metadata": {
+        "id": "test-steps-2",
+        "dataOrigin": "com.xiaomi.hm.health",
+        "lastModifiedTime": "2025-12-09T10:00:00Z"
+      },
+      "startTime": "2025-12-09T00:00:00Z",
+      "endTime": "2025-12-09T23:59:59Z",
+      "count": 8234
+    }
+  ]
+}
