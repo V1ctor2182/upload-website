@@ -1,5 +1,3 @@
-import fs from 'fs';
-import path from 'path';
 import AdmZip from 'adm-zip';
 import { XMLParser } from 'fast-xml-parser';
 import pool from '../config/database';
@@ -245,7 +243,7 @@ async function aggregateSleepSessions(
   }
 
   // Aggregate each night's sleep
-  for (const [date, sessions] of Object.entries(sleepByDate)) {
+  for (const sessions of Object.values(sleepByDate)) {
     if (sessions.length === 0) continue;
 
     // Find overall sleep window

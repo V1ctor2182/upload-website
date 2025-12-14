@@ -1,6 +1,4 @@
 import pool from '../config/database';
-import fs from 'fs';
-import path from 'path';
 import { parseAppleHealth } from '../parsers/appleHealth';
 import { parseGarminFIT } from '../parsers/garmin';
 import { parseSamsungHealth } from '../parsers/samsung';
@@ -8,7 +6,7 @@ import { parseHealthConnect } from '../parsers/healthConnect';
 import { parseXiaomiMiFitness } from '../parsers/xiaomi';
 import { parsePolarSuunto } from '../parsers/polarSuunto';
 
-interface UploadRecord {
+export interface UploadRecord {
   id: string;
   userId: string;
   sourceId: string | null;

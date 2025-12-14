@@ -32,7 +32,7 @@ const deviceNames: Record<string, { name: string; icon: string }> = {
 };
 
 export default function HistoryPage() {
-  const { user, loading: authLoading } = useAuth(true);
+  const { loading: authLoading } = useAuth(true);
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -60,9 +60,9 @@ export default function HistoryPage() {
 
         const data = await response.json();
         setUploads(data.data.uploads);
-      } catch (err: any) {
+      } catch (err) {
         console.error('Error fetching history:', err);
-        setError(err.message || 'Failed to load upload history');
+        setError(err instanceof Error ? err.message : 'Failed to load upload history');
       } finally {
         setLoading(false);
       }

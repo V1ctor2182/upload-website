@@ -166,7 +166,7 @@ export default function LoginPage() {
             </div>
 
             <p className="mt-6 text-center text-sm text-[var(--ink-tertiary)]">
-              Don't have an account?{' '}
+              Don&apos;t have an account?{' '}
               <Link href="/auth/register" className="text-[var(--columbia-blue)] hover:text-[var(--columbia-blue-light)] font-medium transition-colors">
                 Sign up
               </Link>

@@ -36,7 +36,7 @@ export function authenticateToken(
     const decoded = jwt.verify(token, JWT_SECRET) as { userId: string };
     req.userId = decoded.userId;
     next();
-  } catch (error) {
+  } catch {
     res.status(401).json({
       success: false,
       error: {
@@ -69,7 +69,7 @@ export function authenticateTokenFromQuery(
     const decoded = jwt.verify(token, JWT_SECRET) as { userId: string };
     req.userId = decoded.userId;
     next();
-  } catch (error) {
+  } catch {
     // Redirect to login page instead of JSON error for browser requests
     const frontendUrl = process.env.CORS_ORIGIN || 'http://localhost:3000';
     res.redirect(`${frontendUrl}/auth/login?error=invalid_token`);

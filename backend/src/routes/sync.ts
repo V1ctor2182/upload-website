@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { syncUserDataSource, runManualSync } from '../jobs/syncScheduler';
+import pool from '../config/database';
 
 const router = Router();
 
@@ -77,7 +78,6 @@ router.post('/all', async (req: Request, res: Response) => {
 router.get('/status/:userId', async (req: Request, res: Response) => {
   try {
     const { userId } = req.params;
-    const pool = require('../config/database').default;
 
     const result = await pool.query(
       `SELECT type, connection_status, last_sync_at, updated_at

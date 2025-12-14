@@ -56,7 +56,7 @@ app.use('/api/v1/data', dataRoutes);
 app.use('/api/v1/sync', syncRoutes);
 
 // Error handling middleware (must be after routes)
-app.use((err: any, req: Request, res: Response, next: any) => {
+app.use((err: any, req: Request, res: Response, _next: any) => {
   console.error('Error:', err);
 
   // Handle multer file upload errors

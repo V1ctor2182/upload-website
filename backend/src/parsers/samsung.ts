@@ -1,4 +1,3 @@
-import fs from 'fs';
 import AdmZip from 'adm-zip';
 import { parse } from 'csv-parse/sync';
 import pool from '../config/database';

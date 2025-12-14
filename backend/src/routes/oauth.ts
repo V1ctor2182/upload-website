@@ -82,14 +82,14 @@ router.get('/:provider/callback', async (req: Request, res: Response) => {
   try {
     await providers[provider].handleCallback(code as string, state as string);
 
-    // Redirect to frontend confirmation page
+    // Redirect to devices page with success message
     const frontendUrl = process.env.CORS_ORIGIN || 'http://localhost:3000';
-    res.redirect(`${frontendUrl}/confirmation?device=${provider}&status=success`);
+    res.redirect(`${frontendUrl}/devices?connected=${provider}&status=success`);
   } catch (error) {
     console.error(`Error handling ${provider} OAuth callback:`, error);
 
     const frontendUrl = process.env.CORS_ORIGIN || 'http://localhost:3000';
-    res.redirect(`${frontendUrl}/confirmation?device=${provider}&status=error`);
+    res.redirect(`${frontendUrl}/devices?device=${provider}&status=error`);
   }
 });
 

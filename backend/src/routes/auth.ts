@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
-import jwt, { SignOptions } from 'jsonwebtoken';
+import jwt from 'jsonwebtoken';
 import pool from '../config/database';
 
 const router = Router();
@@ -81,7 +81,7 @@ router.post('/register', async (req: Request, res: Response) => {
     const user = result.rows[0];
 
     // Generate JWT token
-    // @ts-ignore - TypeScript strict typing for expiresIn
+    // @ts-expect-error - TypeScript strict typing for expiresIn
     const token = jwt.sign(
       { userId: user.id, email: user.email },
       JWT_SECRET,
@@ -166,7 +166,7 @@ router.post('/login', async (req: Request, res: Response) => {
     }
 
     // Generate JWT token
-    // @ts-ignore - TypeScript strict typing for expiresIn
+    // @ts-expect-error - TypeScript strict typing for expiresIn
     const token = jwt.sign(
       { userId: user.id, email: user.email },
       JWT_SECRET,

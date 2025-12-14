@@ -157,6 +157,7 @@ export default function Home() {
   const { containerRef: privacyRef, isContainerVisible: privacyVisible } = useStaggeredReveal(4, 200, 80);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setIsLoggedIn(isAuthenticated());
   }, []);
 
@@ -204,9 +205,19 @@ export default function Home() {
                 <Link href="/dashboard" className="text-[var(--ink-secondary)] hover:text-[var(--columbia-blue)] transition-colors font-medium text-sm">
                   Dashboard
                 </Link>
-                <Button size="sm" variant="outline" onClick={handleSignOut}>
-                  Sign Out
-                </Button>
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[var(--columbia-blue)]/10 border border-[var(--columbia-blue)]/20">
+                    <div className="w-6 h-6 rounded-full bg-[var(--columbia-blue)] flex items-center justify-center">
+                      <svg className="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                      </svg>
+                    </div>
+                    <span className="text-[var(--ink-secondary)] text-xs font-medium">Logged In</span>
+                  </div>
+                  <Button size="sm" variant="outline" onClick={handleSignOut}>
+                    Sign Out
+                  </Button>
+                </div>
               </>
             ) : (
               <>
@@ -269,7 +280,7 @@ export default function Home() {
             </p>
 
             <div className="flex flex-col sm:flex-row gap-4 justify-center animate-fade-in-up delay-200">
-              <Link href="/auth/register">
+              <Link href={isLoggedIn ? "/devices" : "/auth/register"}>
                 <Button size="lg" className="pulse-glow">
                   Participate in Research
                 </Button>
@@ -450,7 +461,7 @@ export default function Home() {
                     Your Privacy Matters
                   </h2>
                   <p className="text-[var(--ink-secondary)] text-lg mb-8 max-w-xl mx-auto">
-                    All data is encrypted and handled according to Columbia University's IRB protocols. Your privacy and data security are our top priorities.
+                    All data is encrypted and handled according to Columbia University&apos;s IRB protocols. Your privacy and data security are our top priorities.
                   </p>
 
                   <div
@@ -582,7 +593,7 @@ export default function Home() {
 
                   {/* CTA Button Group */}
                   <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
-                    <Link href="/auth/register" className="group">
+                    <Link href={isLoggedIn ? "/devices" : "/auth/register"} className="group">
                       <button className="relative px-8 py-4 bg-white text-[var(--columbia-blue)] font-bold rounded-lg overflow-hidden transition-all duration-300 shadow-[0_4px_20px_rgba(0,0,0,0.2)] hover:shadow-[0_8px_30px_rgba(0,0,0,0.3)] hover:scale-[1.02] active:scale-[0.98]">
                         {/* Button shimmer effect */}
                         <span className="absolute inset-0 bg-gradient-to-r from-transparent via-[var(--columbia-blue)]/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700" />
@@ -687,7 +698,7 @@ export default function Home() {
                 &copy; 2025 SEA Lab, Columbia University. All rights reserved.
               </p>
               <p className="text-[var(--ink-muted)] text-xs">
-                Led by Dr. Xuhai "Orson" Xu
+                Led by Dr. Xuhai &quot;Orson&quot; Xu
               </p>
             </div>
           </ScrollReveal>

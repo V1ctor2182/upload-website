@@ -74,9 +74,9 @@ function ConfirmationContent() {
             end: data.data.date_range.end,
           },
         });
-      } catch (err: any) {
+      } catch (err) {
         console.error('Error fetching stats:', err);
-        setError(err.message || 'Failed to load statistics');
+        setError(err instanceof Error ? err.message : 'Failed to load statistics');
       } finally {
         setLoading(false);
       }

@@ -7,7 +7,7 @@
  */
 
 import pool from '../config/database';
-import { Pool, QueryResult } from 'pg';
+import { Pool } from 'pg';
 
 export interface HeartRateRecord {
   id?: string;
@@ -388,7 +388,6 @@ export class HealthDataRepository {
       await client.query('BEGIN');
 
       let inserted = 0;
-      let skipped = 0;
 
       const query = `
         INSERT INTO steps (

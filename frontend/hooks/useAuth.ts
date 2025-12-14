@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
 import { isAuthenticated, getCurrentUser, redirectToLogin, User } from '@/lib/auth';
 
 /**
@@ -7,7 +6,6 @@ import { isAuthenticated, getCurrentUser, redirectToLogin, User } from '@/lib/au
  * @param requireAuth - If true, redirects to login if not authenticated
  */
 export function useAuth(requireAuth = false) {
-  const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 

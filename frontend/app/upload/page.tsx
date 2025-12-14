@@ -90,7 +90,7 @@ const deviceInstructions: Record<string, { name: string; logo: string; steps: st
 };
 
 function UploadContent() {
-  const { user, loading: authLoading } = useAuth(true); // Require authentication
+  const { loading: authLoading } = useAuth(true); // Require authentication
   const searchParams = useSearchParams();
   const deviceId = searchParams.get('device') || 'apple';
   const device = deviceInstructions[deviceId] || deviceInstructions.apple;

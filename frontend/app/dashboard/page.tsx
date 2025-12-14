@@ -1,12 +1,11 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import Button from '@/components/Button';
 import Card, { CardBody, CardHeader } from '@/components/Card';
 import HeartRateChart from '@/components/HeartRateChart';
-import { useAuth } from '@/hooks/useAuth';
 import { getAuthToken } from '@/lib/auth';
 
 interface DataSummary {
@@ -88,11 +87,7 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    loadDashboardData();
-  }, []);
-
-  const loadDashboardData = async () => {
+  const loadDashboardData = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
@@ -146,7 +141,12 @@ export default function DashboardPage() {
       setError('Failed to load dashboard data');
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadDashboardData();
+  }, [loadDashboardData]);
 
   const handleExportCSV = () => {
     try {
@@ -243,6 +243,14 @@ export default function DashboardPage() {
             <Link href="/upload" className="text-[var(--ink-secondary)] hover:text-[var(--columbia-blue)] transition-colors font-medium text-sm">
               Upload
             </Link>
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[var(--columbia-blue)]/10 border border-[var(--columbia-blue)]/20">
+              <div className="w-6 h-6 rounded-full bg-[var(--columbia-blue)] flex items-center justify-center">
+                <svg className="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                </svg>
+              </div>
+              <span className="text-[var(--ink-secondary)] text-xs font-medium">Logged In</span>
+            </div>
             <Button size="sm" variant="outline" onClick={() => {
               localStorage.removeItem('auth_token');
               window.location.href = '/auth/login';
@@ -304,7 +312,7 @@ export default function DashboardPage() {
             <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
               {devices.map((device) => {
                 const logo = deviceLogos[device.type.toLowerCase()] || '/logos/garmin-logo.png';
-                const isConnected = device.connection_status === 'active';
+                const isConnected = device.connection_status === 'connected';
 
                 return (
                   <Card key={device.id} hover className="group">
