@@ -7,6 +7,7 @@ import devicesRoutes from './routes/devices';
 import uploadRoutes from './routes/upload';
 import dataRoutes from './routes/data';
 import syncRoutes from './routes/sync';
+import adminRoutes from './routes/admin';
 import { initializeSyncScheduler } from './jobs/syncScheduler';
 
 dotenv.config();
@@ -42,7 +43,8 @@ app.get('/api/v1', (req: Request, res: Response) => {
       upload: '/api/v1/upload',
       data: '/api/v1/data',
       devices: '/api/v1/devices',
-      sync: '/api/v1/sync'
+      sync: '/api/v1/sync',
+      admin: '/api/v1/admin (requires admin/viewer role)'
     }
   });
 });
@@ -54,6 +56,7 @@ app.use('/api/v1/devices', devicesRoutes);
 app.use('/api/v1/upload', uploadRoutes);
 app.use('/api/v1/data', dataRoutes);
 app.use('/api/v1/sync', syncRoutes);
+app.use('/api/v1/admin', adminRoutes);
 
 // Error handling middleware (must be after routes)
 app.use((err: any, req: Request, res: Response, _next: any) => {
@@ -91,7 +94,9 @@ app.use((err: any, req: Request, res: Response, _next: any) => {
 });
 
 // Initialize scheduled sync jobs for OAuth providers
-initializeSyncScheduler();
+initializeSyncScheduler().catch((error) => {
+  console.error('Failed to initialize sync scheduler:', error);
+});
 
 // Start server
 app.listen(PORT, () => {

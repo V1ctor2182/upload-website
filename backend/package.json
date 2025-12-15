@@ -8,7 +8,10 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "lint": "eslint src --ext .ts",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "admin:promote": "ts-node scripts/promote-admin.ts",
+    "admin:add": "./scripts/add-admin.sh",
+    "admin:quick": "./scripts/quick-admin.sh"
   },
   "keywords": [],
   "author": "",

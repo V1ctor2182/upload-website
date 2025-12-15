@@ -1,4 +1,3 @@
-// @ts-expect-error - no type definitions available
 import FitParser from 'fit-file-parser';
 import fs from 'fs';
 import pool from '../config/database';

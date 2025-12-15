@@ -15,6 +15,9 @@ export async function upsertDataSource(
   const encryptedAccessToken = encryptTokenForDB(accessToken);
   const encryptedRefreshToken = refreshToken ? encryptTokenForDB(refreshToken) : null;
 
+  // IMPORTANT: Only update refresh_token if a new one is provided
+  // This prevents overwriting valid refresh tokens with NULL when providers
+  // don't return a new refresh token on every token refresh
   const query = `
     INSERT INTO data_sources (
       user_id,
@@ -30,7 +33,7 @@ export async function upsertDataSource(
     ON CONFLICT (user_id, type)
     DO UPDATE SET
       oauth_access_token = EXCLUDED.oauth_access_token,
-      oauth_refresh_token = EXCLUDED.oauth_refresh_token,
+      oauth_refresh_token = COALESCE(EXCLUDED.oauth_refresh_token, data_sources.oauth_refresh_token),
       oauth_token_expires_at = EXCLUDED.oauth_token_expires_at,
       connection_status = 'connected',
       last_sync_at = NOW(),

@@ -34,7 +34,7 @@ The implementation includes complete OAuth flows, token management, automatic da
 - ✅ Encrypted token storage using AES-256-GCM
 - ✅ Automatic token refresh logic
 - ✅ JWT authentication for protected endpoints
-- ✅ PostgreSQL database connection with connection pooling
+- ✅ 2 database connection with connection pooling
 - ✅ Error handling for OAuth failures
 
 **Security:**
