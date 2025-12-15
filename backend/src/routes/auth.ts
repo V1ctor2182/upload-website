@@ -2,6 +2,8 @@ import { Router, Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import pool from '../config/database';
+import { googleAuthProvider } from '../providers/google-auth';
+import { findOrCreateOAuthUser } from '../services/userService';
 
 const router = Router();
 const JWT_SECRET: string = process.env.JWT_SECRET || 'your-secret-key';
@@ -249,6 +251,82 @@ router.get('/me', async (req: Request, res: Response) => {
         message: 'Invalid or expired token',
       },
     });
+  }
+});
+
+/**
+ * GET /api/v1/auth/google/authorize
+ * Initiate Google OAuth flow
+ */
+router.get('/google/authorize', (req: Request, res: Response) => {
+  try {
+    const returnUrl = req.query.returnUrl as string | undefined;
+    const authUrl = googleAuthProvider.generateAuthUrl(returnUrl);
+    res.redirect(authUrl);
+  } catch (error) {
+    console.error('Google authorize error:', error);
+    const frontendUrl = process.env.CORS_ORIGIN || 'http://localhost:3000';
+    res.redirect(`${frontendUrl}/auth/login?error=oauth_failed`);
+  }
+});
+
+/**
+ * GET /api/v1/auth/google/callback
+ * Handle Google OAuth callback
+ */
+router.get('/google/callback', async (req: Request, res: Response) => {
+  const frontendUrl = process.env.CORS_ORIGIN || 'http://localhost:3000';
+
+  try {
+    const { code, state, error } = req.query;
+
+    // Handle OAuth errors (user denied access, etc.)
+    if (error) {
+      console.error('Google OAuth error:', error);
+      res.redirect(`${frontendUrl}/auth/login?error=oauth_denied`);
+      return;
+    }
+
+    // Validate required parameters
+    if (!code || !state) {
+      res.redirect(`${frontendUrl}/auth/login?error=invalid_callback`);
+      return;
+    }
+
+    // Validate state parameter (CSRF protection)
+    const { returnUrl } = googleAuthProvider.validateState(state as string);
+
+    // Exchange code for access token
+    const accessToken = await googleAuthProvider.exchangeCodeForToken(code as string);
+
+    // Fetch user info from Google
+    const googleUser = await googleAuthProvider.getUserInfo(accessToken);
+
+    // Find or create user account
+    const user = await findOrCreateOAuthUser({
+      oauthProvider: 'google',
+      oauthId: googleUser.id,
+      email: googleUser.email,
+      name: googleUser.name,
+      pictureUrl: googleUser.picture,
+      emailVerified: googleUser.verified_email,
+    });
+
+    // Generate JWT token for the app
+    // @ts-expect-error - TypeScript strict typing for expiresIn
+    const token = jwt.sign(
+      { userId: user.id, email: user.email },
+      JWT_SECRET,
+      { expiresIn: JWT_EXPIRES_IN }
+    );
+
+    // Redirect to frontend with token
+    const redirectUrl = returnUrl || '/dashboard';
+    res.redirect(`${frontendUrl}/auth/callback?token=${token}&returnUrl=${encodeURIComponent(redirectUrl)}`);
+  } catch (error) {
+    console.error('Google callback error:', error);
+    const errorMessage = error instanceof Error ? error.message : 'oauth_failed';
+    res.redirect(`${frontendUrl}/auth/login?error=${encodeURIComponent(errorMessage)}`);
   }
 });
 
