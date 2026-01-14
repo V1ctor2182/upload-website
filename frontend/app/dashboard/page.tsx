@@ -6,6 +6,7 @@ import Image from 'next/image';
 import Button from '@/components/Button';
 import Card, { CardBody, CardHeader } from '@/components/Card';
 import HeartRateChart from '@/components/HeartRateChart';
+import MobileNav from '@/components/MobileNav';
 import { getAuthToken } from '@/lib/auth';
 
 interface DataSummary {
@@ -214,9 +215,9 @@ export default function DashboardPage() {
 
       {/* Navigation */}
       <nav className="relative z-10 border-b border-[var(--border-light)] bg-white/90 backdrop-blur-sm">
-        <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-3 group">
-            <div className="w-10 h-10 rounded-lg overflow-hidden shadow-[var(--shadow-md)] group-hover:shadow-[var(--shadow-lg)] transition-shadow">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between">
+          <Link href="/" className="flex items-center gap-2 sm:gap-3 group">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg overflow-hidden shadow-[var(--shadow-md)] group-hover:shadow-[var(--shadow-lg)] transition-shadow">
               <Image
                 src="/logos/sea-logo.jpg"
                 alt="SEA Lab"
@@ -226,11 +227,12 @@ export default function DashboardPage() {
               />
             </div>
             <div className="flex flex-col">
-              <span className="font-display text-lg text-[var(--ink)] leading-tight">SEA Lab</span>
-              <span className="text-[11px] text-[var(--ink-tertiary)] tracking-wide">Columbia University</span>
+              <span className="font-display text-base sm:text-lg text-[var(--ink)] leading-tight">SEA Lab</span>
+              <span className="text-[10px] sm:text-[11px] text-[var(--ink-tertiary)] tracking-wide">Columbia University</span>
             </div>
           </Link>
-          <div className="flex items-center gap-6">
+          {/* Desktop Nav */}
+          <div className="hidden lg:flex items-center gap-6">
             <Link href="/dashboard" className="text-[var(--columbia-blue)] font-medium text-sm">
               Dashboard
             </Link>
@@ -258,25 +260,34 @@ export default function DashboardPage() {
               Sign Out
             </Button>
           </div>
+          {/* Mobile Nav */}
+          <MobileNav
+            isLoggedIn={true}
+            onSignOut={() => {
+              localStorage.removeItem('auth_token');
+              window.location.href = '/auth/login';
+            }}
+            currentPath="/dashboard"
+          />
         </div>
       </nav>
 
       {/* Main Content */}
-      <div className="relative z-10 max-w-7xl mx-auto px-6 py-8">
+      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
         {/* Header */}
-        <div className="mb-8">
-          <div className="flex items-center justify-between mb-2">
-            <h1 className="font-display text-3xl text-[var(--ink)]">
+        <div className="mb-6 sm:mb-8">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-2">
+            <h1 className="font-display text-2xl sm:text-3xl text-[var(--ink)]">
               Your Health <span className="text-[var(--columbia-blue)]">Dashboard</span>
             </h1>
-            <Button variant="outline" onClick={handleExportCSV}>
+            <Button variant="outline" onClick={handleExportCSV} className="w-full sm:w-auto">
               <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
               </svg>
               Export Data
             </Button>
           </div>
-          <p className="text-[var(--ink-secondary)]">
+          <p className="text-[var(--ink-secondary)] text-sm sm:text-base">
             View your health metrics and connected devices
           </p>
         </div>
@@ -309,7 +320,7 @@ export default function DashboardPage() {
               </CardBody>
             </Card>
           ) : (
-            <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {devices.map((device) => {
                 const logo = deviceLogos[device.type.toLowerCase()] || '/logos/garmin-logo.png';
                 const isConnected = device.connection_status === 'connected';
@@ -368,7 +379,7 @@ export default function DashboardPage() {
                 </div>
               )}
             </div>
-            <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {/* Steps */}
               <Card hover accent="blue">
                 <CardBody className="p-5">
@@ -524,7 +535,7 @@ export default function DashboardPage() {
         )}
 
         {/* Sleep & Steps Grid */}
-        <div className="grid lg:grid-cols-2 gap-6 mb-8">
+        <div className="grid gap-6 lg:grid-cols-2 mb-8">
           {/* Sleep Summary */}
           {sleepData.length > 0 && (
             <Card>

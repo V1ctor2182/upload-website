@@ -92,8 +92,10 @@ export interface DataSource {
   connection_status: 'connected' | 'error' | 'disconnected';
   connection_method: 'oauth' | 'manual';
   last_sync_at: string | null;
+  status_verified_at: string | null;
   created_at: string;
   days_since_sync?: number;
+  hours_since_verification?: number;
 }
 
 // ============================================================

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Button from '@/components/Button';
@@ -8,7 +8,7 @@ import Input from '@/components/Input';
 import Card, { CardBody } from '@/components/Card';
 import { setAuthToken } from '@/lib/auth';
 
-export default function LoginPage() {
+function LoginContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [email, setEmail] = useState('');
@@ -74,28 +74,28 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="min-h-screen bg-[var(--ivory)] flex items-center justify-center py-12 px-6">
+    <main className="min-h-screen bg-[var(--ivory)] flex items-center justify-center py-8 sm:py-12 px-4 sm:px-6">
       {/* Subtle Background */}
       <div className="fixed inset-0 pointer-events-none gradient-mesh" />
 
       <div className="relative z-10 w-full max-w-md">
         {/* Logo */}
-        <div className="text-center mb-8">
-          <Link href="/" className="inline-flex flex-col items-center gap-3 group">
-            <div className="w-14 h-14 rounded-lg bg-[var(--columbia-blue)] flex items-center justify-center shadow-[var(--shadow-lg)] group-hover:shadow-[var(--shadow-xl)] transition-shadow">
-              <span className="text-white font-display text-2xl">S</span>
+        <div className="text-center mb-6 sm:mb-8">
+          <Link href="/" className="inline-flex flex-col items-center gap-2 sm:gap-3 group">
+            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-lg bg-[var(--columbia-blue)] flex items-center justify-center shadow-[var(--shadow-lg)] group-hover:shadow-[var(--shadow-xl)] transition-shadow">
+              <span className="text-white font-display text-xl sm:text-2xl">S</span>
             </div>
             <div className="flex flex-col items-center">
-              <span className="font-display text-xl text-[var(--ink)]">SEA Lab</span>
+              <span className="font-display text-lg sm:text-xl text-[var(--ink)]">SEA Lab</span>
               <span className="text-xs text-[var(--ink-tertiary)]">Columbia University</span>
             </div>
           </Link>
         </div>
 
         <Card>
-          <CardBody className="p-8">
-            <div className="text-center mb-8">
-              <h1 className="font-display text-2xl text-[var(--ink)] mb-2">Welcome Back</h1>
+          <CardBody className="p-5 sm:p-8">
+            <div className="text-center mb-6 sm:mb-8">
+              <h1 className="font-display text-xl sm:text-2xl text-[var(--ink)] mb-2">Welcome Back</h1>
               <p className="text-[var(--ink-tertiary)] text-sm">Sign in to your account</p>
             </div>
 
@@ -186,5 +186,17 @@ export default function LoginPage() {
         </Card>
       </div>
     </main>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-[var(--ivory)] flex items-center justify-center">
+        <div className="w-10 h-10 rounded-full border-2 border-[var(--columbia-blue)] border-t-transparent animate-spin" />
+      </div>
+    }>
+      <LoginContent />
+    </Suspense>
   );
 }

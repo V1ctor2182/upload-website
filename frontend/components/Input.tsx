@@ -22,10 +22,10 @@ export default function Input({
       )}
       <input
         className={`
-          w-full px-4 py-2.5
+          w-full px-4 py-3 sm:py-2.5 min-h-[44px]
           bg-white
           border rounded-md
-          text-[var(--ink)]
+          text-[var(--ink)] text-base sm:text-sm
           placeholder:text-[var(--ink-muted)]
           focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-[var(--ivory)]
           transition-all duration-200

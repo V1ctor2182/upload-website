@@ -378,8 +378,10 @@ router.get('/data-sources', requireAdmin, async (req: AdminRequest, res: Respons
         ds.connection_status,
         ds.connection_method as source_type,
         ds.last_sync_at,
+        ds.status_verified_at,
         ds.created_at,
-        EXTRACT(EPOCH FROM (NOW() - ds.last_sync_at)) / 86400 as days_since_sync
+        EXTRACT(EPOCH FROM (NOW() - ds.last_sync_at)) / 86400 as days_since_sync,
+        EXTRACT(EPOCH FROM (NOW() - ds.status_verified_at)) / 3600 as hours_since_verification
       FROM data_sources ds
       JOIN users u ON ds.user_id = u.id
       WHERE 1=1
@@ -549,6 +551,173 @@ router.post('/data-sources/:id/disable', requireAdmin, requireAdminWrite, async 
     res.status(500).json({
       success: false,
       error: { code: 'INTERNAL_ERROR', message: 'Failed to disable data source' },
+    });
+  }
+});
+
+/**
+ * POST /api/v1/admin/data-sources/:id/verify
+ * Verify and double-check the connection status of a data source
+ * Checks if OAuth tokens are still valid by attempting a token refresh
+ * Auth: Requires admin role (write operation)
+ */
+router.post('/data-sources/:id/verify', requireAdmin, requireAdminWrite, async (req: AdminRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+
+    // Fetch data source details
+    const sourceResult = await pool.query(
+      `SELECT id, user_id, type, connection_status, connection_method,
+              oauth_token_expires_at, last_sync_at
+       FROM data_sources WHERE id = $1`,
+      [id]
+    );
+
+    if (sourceResult.rows.length === 0) {
+      res.status(404).json({
+        success: false,
+        error: { code: 'SOURCE_NOT_FOUND', message: 'Data source not found' },
+      });
+      return;
+    }
+
+    const source = sourceResult.rows[0];
+
+    // Only OAuth sources can be verified
+    if (source.connection_method !== 'oauth') {
+      res.status(400).json({
+        success: false,
+        error: { code: 'INVALID_SOURCE_TYPE', message: 'Only OAuth sources can be verified' },
+      });
+      return;
+    }
+
+    let verificationResult: {
+      status: 'valid' | 'expired' | 'error';
+      message: string;
+      token_expires_at?: string;
+      previous_status: string;
+      new_status: string;
+    };
+
+    try {
+      // Import token service dynamically to avoid circular deps
+      const { ensureFreshToken, isTokenExpired } = await import('../services/tokenRefreshService');
+
+      // Check if token is currently expired
+      const tokenExpired = isTokenExpired(source.oauth_token_expires_at, 0);
+
+      if (tokenExpired) {
+        // Try to refresh the token
+        try {
+          const refreshedSource = await ensureFreshToken(source.user_id, source.type);
+
+          // Token refresh succeeded - update status to connected
+          await pool.query(
+            `UPDATE data_sources
+             SET connection_status = 'connected',
+                 status_verified_at = NOW(),
+                 updated_at = NOW()
+             WHERE id = $1`,
+            [id]
+          );
+
+          verificationResult = {
+            status: 'valid',
+            message: 'Token was expired but successfully refreshed',
+            token_expires_at: refreshedSource.oauthTokenExpiresAt?.toISOString(),
+            previous_status: source.connection_status,
+            new_status: 'connected',
+          };
+        } catch (refreshError: any) {
+          // Token refresh failed - mark as error
+          await pool.query(
+            `UPDATE data_sources
+             SET connection_status = 'error',
+                 status_verified_at = NOW(),
+                 updated_at = NOW()
+             WHERE id = $1`,
+            [id]
+          );
+
+          verificationResult = {
+            status: 'error',
+            message: `Token refresh failed: ${refreshError.message}`,
+            previous_status: source.connection_status,
+            new_status: 'error',
+          };
+        }
+      } else {
+        // Token is not expired - verify it's still valid by attempting refresh
+        try {
+          const refreshedSource = await ensureFreshToken(source.user_id, source.type);
+
+          // Update status to connected and record verification time
+          await pool.query(
+            `UPDATE data_sources
+             SET connection_status = 'connected',
+                 status_verified_at = NOW(),
+                 updated_at = NOW()
+             WHERE id = $1`,
+            [id]
+          );
+
+          verificationResult = {
+            status: 'valid',
+            message: 'Connection verified successfully',
+            token_expires_at: refreshedSource.oauthTokenExpiresAt?.toISOString(),
+            previous_status: source.connection_status,
+            new_status: 'connected',
+          };
+        } catch (verifyError: any) {
+          // Verification failed
+          await pool.query(
+            `UPDATE data_sources
+             SET connection_status = 'error',
+                 status_verified_at = NOW(),
+                 updated_at = NOW()
+             WHERE id = $1`,
+            [id]
+          );
+
+          verificationResult = {
+            status: 'error',
+            message: `Verification failed: ${verifyError.message}`,
+            previous_status: source.connection_status,
+            new_status: 'error',
+          };
+        }
+      }
+    } catch (error: any) {
+      verificationResult = {
+        status: 'error',
+        message: `Verification error: ${error.message}`,
+        previous_status: source.connection_status,
+        new_status: source.connection_status,
+      };
+    }
+
+    // Log audit trail
+    await logAdminAction(req, 'verify_source', 'data_source', id, {
+      provider: source.type,
+      user_id: source.user_id,
+      verification_result: verificationResult.status,
+    });
+
+    res.json({
+      success: true,
+      data: {
+        data_source_id: id,
+        provider: source.type,
+        verification: verificationResult,
+        verified_at: new Date().toISOString(),
+      },
+    });
+  } catch (error) {
+    console.error('Admin verify source error:', error);
+    res.status(500).json({
+      success: false,
+      error: { code: 'INTERNAL_ERROR', message: 'Failed to verify data source' },
     });
   }
 });

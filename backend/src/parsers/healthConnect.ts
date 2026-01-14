@@ -1,5 +1,6 @@
 import AdmZip from 'adm-zip';
 import pool from '../config/database';
+import { ParseResult } from '../services/fileProcessingService';
 
 /**
  * Parse Health Connect export (Android 14+)
@@ -9,13 +10,14 @@ export async function parseHealthConnect(
   userId: string,
   sourceId: string,
   filePath: string
-): Promise<number> {
+): Promise<ParseResult> {
   console.log('Parsing Health Connect export:', filePath);
 
   const zip = new AdmZip(filePath);
   const zipEntries = zip.getEntries();
 
-  let recordsProcessed = 0;
+  let inserted = 0;
+  let skipped = 0;
 
   for (const entry of zipEntries) {
     if (!entry.entryName.endsWith('.json')) continue;
@@ -24,32 +26,44 @@ export async function parseHealthConnect(
 
     try {
       const dataType = jsonData.dataType;
+      let result: ParseResult;
 
       if (dataType === 'Steps') {
-        recordsProcessed += await parseStepsJSON(userId, sourceId, jsonData);
+        result = await parseStepsJSON(userId, sourceId, jsonData);
+        inserted += result.inserted;
+        skipped += result.skipped;
       } else if (dataType === 'HeartRate') {
-        recordsProcessed += await parseHeartRateJSON(userId, sourceId, jsonData);
+        result = await parseHeartRateJSON(userId, sourceId, jsonData);
+        inserted += result.inserted;
+        skipped += result.skipped;
       } else if (dataType === 'SleepSession') {
-        recordsProcessed += await parseSleepJSON(userId, sourceId, jsonData);
+        result = await parseSleepJSON(userId, sourceId, jsonData);
+        inserted += result.inserted;
+        skipped += result.skipped;
       } else if (dataType === 'ExerciseSession') {
-        recordsProcessed += await parseExerciseJSON(userId, sourceId, jsonData);
+        result = await parseExerciseJSON(userId, sourceId, jsonData);
+        inserted += result.inserted;
+        skipped += result.skipped;
       } else if (dataType === 'HeartRateVariabilityRmssd') {
-        recordsProcessed += await parseHRVJSON(userId, sourceId, jsonData);
+        result = await parseHRVJSON(userId, sourceId, jsonData);
+        inserted += result.inserted;
+        skipped += result.skipped;
       }
     } catch (error) {
       console.error(`Error parsing ${entry.entryName}:`, error);
     }
   }
 
-  return recordsProcessed;
+  return { inserted, skipped };
 }
 
 /**
  * Parse steps JSON
  */
-async function parseStepsJSON(userId: string, sourceId: string, data: any): Promise<number> {
+async function parseStepsJSON(userId: string, sourceId: string, data: any): Promise<ParseResult> {
   const records = data.records || [];
-  let count = 0;
+  let inserted = 0;
+  let skipped = 0;
 
   for (const record of records) {
     try {
@@ -59,20 +73,22 @@ async function parseStepsJSON(userId: string, sourceId: string, data: any): Prom
 
       if (steps === 0) continue;
 
-      await pool.query(
+      const result = await pool.query(
         `INSERT INTO steps (user_id, source_id, date, count)
          VALUES ($1, $2, $3, $4)
-         ON CONFLICT DO NOTHING`,
+         ON CONFLICT DO NOTHING
+         RETURNING id`,
         [userId, sourceId, date, steps]
       );
 
-      count++;
+      if ((result.rowCount ?? 0) > 0) inserted++; else skipped++;
     } catch (error) {
       console.error('Error inserting steps:', error);
+      skipped++;
     }
   }
 
-  return count;
+  return { inserted, skipped };
 }
 
 /**
@@ -82,9 +98,10 @@ async function parseHeartRateJSON(
   userId: string,
   sourceId: string,
   data: any
-): Promise<number> {
+): Promise<ParseResult> {
   const records = data.records || [];
-  let count = 0;
+  let inserted = 0;
+  let skipped = 0;
 
   for (const record of records) {
     try {
@@ -93,28 +110,31 @@ async function parseHeartRateJSON(
 
       if (value === 0) continue;
 
-      await pool.query(
+      const result = await pool.query(
         `INSERT INTO heart_rate (user_id, source_id, timestamp, value, resting_hr)
          VALUES ($1, $2, $3, $4, $5)
-         ON CONFLICT DO NOTHING`,
+         ON CONFLICT DO NOTHING
+         RETURNING id`,
         [userId, sourceId, timestamp, value, false]
       );
 
-      count++;
+      if ((result.rowCount ?? 0) > 0) inserted++; else skipped++;
     } catch (error) {
       console.error('Error inserting heart rate:', error);
+      skipped++;
     }
   }
 
-  return count;
+  return { inserted, skipped };
 }
 
 /**
  * Parse sleep JSON
  */
-async function parseSleepJSON(userId: string, sourceId: string, data: any): Promise<number> {
+async function parseSleepJSON(userId: string, sourceId: string, data: any): Promise<ParseResult> {
   const records = data.records || [];
-  let count = 0;
+  let inserted = 0;
+  let skipped = 0;
 
   for (const record of records) {
     try {
@@ -152,13 +172,14 @@ async function parseSleepJSON(userId: string, sourceId: string, data: any): Prom
       const totalSleep = deepMinutes + lightMinutes + remMinutes;
       const efficiency = totalSleep > 0 ? (totalSleep / durationMinutes) * 100 : null;
 
-      await pool.query(
+      const result = await pool.query(
         `INSERT INTO sleep_sessions (
           user_id, source_id, start_time, end_time, duration_minutes,
           deep_minutes, light_minutes, rem_minutes, awake_minutes, efficiency_percent
         )
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-        ON CONFLICT DO NOTHING`,
+        ON CONFLICT DO NOTHING
+        RETURNING id`,
         [
           userId,
           sourceId,
@@ -173,21 +194,23 @@ async function parseSleepJSON(userId: string, sourceId: string, data: any): Prom
         ]
       );
 
-      count++;
+      if ((result.rowCount ?? 0) > 0) inserted++; else skipped++;
     } catch (error) {
       console.error('Error inserting sleep:', error);
+      skipped++;
     }
   }
 
-  return count;
+  return { inserted, skipped };
 }
 
 /**
  * Parse exercise JSON
  */
-async function parseExerciseJSON(userId: string, sourceId: string, data: any): Promise<number> {
+async function parseExerciseJSON(userId: string, sourceId: string, data: any): Promise<ParseResult> {
   const records = data.records || [];
-  let count = 0;
+  let inserted = 0;
+  let skipped = 0;
 
   for (const record of records) {
     try {
@@ -199,30 +222,33 @@ async function parseExerciseJSON(userId: string, sourceId: string, data: any): P
 
       const type = record.exerciseType?.toLowerCase() || 'other';
 
-      await pool.query(
+      const result = await pool.query(
         `INSERT INTO workouts (
           user_id, source_id, start_time, end_time, duration_minutes, type
         )
         VALUES ($1, $2, $3, $4, $5, $6)
-        ON CONFLICT DO NOTHING`,
+        ON CONFLICT DO NOTHING
+        RETURNING id`,
         [userId, sourceId, startTime, endTime, durationMinutes, type]
       );
 
-      count++;
+      if ((result.rowCount ?? 0) > 0) inserted++; else skipped++;
     } catch (error) {
       console.error('Error inserting exercise:', error);
+      skipped++;
     }
   }
 
-  return count;
+  return { inserted, skipped };
 }
 
 /**
  * Parse HRV JSON
  */
-async function parseHRVJSON(userId: string, sourceId: string, data: any): Promise<number> {
+async function parseHRVJSON(userId: string, sourceId: string, data: any): Promise<ParseResult> {
   const records = data.records || [];
-  let count = 0;
+  let inserted = 0;
+  let skipped = 0;
 
   for (const record of records) {
     try {
@@ -231,18 +257,20 @@ async function parseHRVJSON(userId: string, sourceId: string, data: any): Promis
 
       if (rmssd === 0) continue;
 
-      await pool.query(
+      const result = await pool.query(
         `INSERT INTO hrv (user_id, source_id, timestamp, rmssd, hrv_metric_type)
          VALUES ($1, $2, $3, $4, $5)
-         ON CONFLICT DO NOTHING`,
+         ON CONFLICT DO NOTHING
+         RETURNING id`,
         [userId, sourceId, timestamp, rmssd, 'RMSSD']
       );
 
-      count++;
+      if ((result.rowCount ?? 0) > 0) inserted++; else skipped++;
     } catch (error) {
       console.error('Error inserting HRV:', error);
+      skipped++;
     }
   }
 
-  return count;
+  return { inserted, skipped };
 }

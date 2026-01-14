@@ -137,18 +137,18 @@ export default function HistoryPage() {
 
       {/* Navigation */}
       <nav className="relative z-10 border-b border-[var(--border-light)] bg-white/90 backdrop-blur-sm">
-        <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-3 group">
-            <div className="w-10 h-10 rounded-lg overflow-hidden shadow-[var(--shadow-md)]">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between">
+          <Link href="/" className="flex items-center gap-2 sm:gap-3 group">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg overflow-hidden shadow-[var(--shadow-md)]">
               <Image src="/logos/sea-logo.jpg" alt="SEA Lab" width={40} height={40} className="object-cover w-full h-full" />
             </div>
             <div className="flex flex-col">
-              <span className="font-display text-lg text-[var(--ink)] leading-tight">SEA Lab</span>
-              <span className="text-[11px] text-[var(--ink-tertiary)] tracking-wide">Columbia University</span>
+              <span className="font-display text-base sm:text-lg text-[var(--ink)] leading-tight">SEA Lab</span>
+              <span className="text-[10px] sm:text-[11px] text-[var(--ink-tertiary)] tracking-wide">Columbia University</span>
             </div>
           </Link>
 
-          <div className="flex items-center gap-3">
+          <div className="hidden sm:flex items-center gap-3">
             <Link href="/devices">
               <Button variant="ghost" size="sm">Devices</Button>
             </Link>
@@ -160,11 +160,11 @@ export default function HistoryPage() {
       </nav>
 
       {/* Content */}
-      <div className="relative z-10 max-w-6xl mx-auto px-6 py-10">
+      <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
         {/* Header */}
-        <div className="mb-8">
-          <h1 className="font-display text-3xl text-[var(--ink)] mb-2">Upload History</h1>
-          <p className="text-[var(--ink-secondary)]">
+        <div className="mb-6 sm:mb-8">
+          <h1 className="font-display text-2xl sm:text-3xl text-[var(--ink)] mb-2">Upload History</h1>
+          <p className="text-[var(--ink-secondary)] text-sm sm:text-base">
             View all your previous health data uploads and their processing status
           </p>
         </div>
@@ -201,43 +201,43 @@ export default function HistoryPage() {
 
               return (
                 <Card key={upload.id} className="hover:shadow-[var(--shadow-lg)] transition-shadow">
-                  <CardBody>
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="flex items-start gap-4 flex-1">
-                        <div className="w-12 h-12 rounded-lg bg-[var(--parchment)] flex items-center justify-center text-2xl flex-shrink-0">
+                  <CardBody className="p-4 sm:p-5">
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-4">
+                      <div className="flex items-start gap-3 sm:gap-4 flex-1">
+                        <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg bg-[var(--parchment)] flex items-center justify-center text-xl sm:text-2xl flex-shrink-0">
                           {device.icon}
                         </div>
 
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 mb-1">
-                            <h3 className="font-display text-[var(--ink)] truncate">{upload.filename}</h3>
+                          <div className="flex flex-wrap items-center gap-2 mb-1">
+                            <h3 className="font-display text-sm sm:text-base text-[var(--ink)] truncate">{upload.filename}</h3>
                             {getStatusBadge(upload.status)}
                           </div>
 
-                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[var(--ink-secondary)] mb-2">
+                          <div className="flex flex-wrap items-center gap-x-2 sm:gap-x-4 gap-y-1 text-xs sm:text-sm text-[var(--ink-secondary)] mb-2">
                             <span>{device.name}</span>
-                            <span>•</span>
+                            <span className="hidden sm:inline">•</span>
                             <span>{formatFileSize(upload.file_size)}</span>
-                            <span>•</span>
+                            <span className="hidden sm:inline">•</span>
                             <span>{formatDate(upload.created_at)}</span>
                           </div>
 
                           {upload.status === 'completed' && (
-                            <p className="text-sm text-[var(--success)]">
+                            <p className="text-xs sm:text-sm text-[var(--success)]">
                               {upload.records_processed?.toLocaleString() || 0} records processed
                             </p>
                           )}
 
                           {upload.status === 'failed' && upload.error_message && (
-                            <p className="text-sm text-[var(--error)]">{upload.error_message}</p>
+                            <p className="text-xs sm:text-sm text-[var(--error)]">{upload.error_message}</p>
                           )}
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 sm:self-start">
                         {upload.status === 'completed' && (
-                          <Link href={`/confirmation?uploadId=${upload.id}&device=${upload.device_type}&filename=${upload.filename}`}>
-                            <Button variant="ghost" size="sm">View Details</Button>
+                          <Link href={`/confirmation?uploadId=${upload.id}&device=${upload.device_type}&filename=${upload.filename}`} className="w-full sm:w-auto">
+                            <Button variant="ghost" size="sm" className="w-full sm:w-auto">View Details</Button>
                           </Link>
                         )}
                       </div>

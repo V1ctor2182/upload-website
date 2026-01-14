@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import Button from '@/components/Button';
 import Card, { CardBody } from '@/components/Card';
+import MobileNav from '@/components/MobileNav';
 import { useScrollReveal, useStaggeredReveal, useScrollProgress, useParallax } from '@/hooks/useScrollReveal';
 import { isAuthenticated, removeAuthToken } from '@/lib/auth';
 
@@ -180,9 +181,9 @@ export default function Home() {
 
       {/* Navigation */}
       <nav className="relative z-10 border-b border-[var(--border-light)] bg-white/90 backdrop-blur-sm">
-        <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-3 group">
-            <div className="w-10 h-10 rounded-lg overflow-hidden shadow-[var(--shadow-md)] group-hover:shadow-[var(--shadow-lg)] transition-shadow">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between">
+          <Link href="/" className="flex items-center gap-2 sm:gap-3 group">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg overflow-hidden shadow-[var(--shadow-md)] group-hover:shadow-[var(--shadow-lg)] transition-shadow">
               <Image
                 src="/logos/sea-logo.jpg"
                 alt="SEA Lab"
@@ -192,11 +193,12 @@ export default function Home() {
               />
             </div>
             <div className="flex flex-col">
-              <span className="font-display text-lg text-[var(--ink)] leading-tight">SEA Lab</span>
-              <span className="text-[11px] text-[var(--ink-tertiary)] tracking-wide">Columbia University</span>
+              <span className="font-display text-base sm:text-lg text-[var(--ink)] leading-tight">SEA Lab</span>
+              <span className="text-[10px] sm:text-[11px] text-[var(--ink-tertiary)] tracking-wide">Columbia University</span>
             </div>
           </Link>
-          <div className="flex items-center gap-6">
+          {/* Desktop Nav */}
+          <div className="hidden md:flex items-center gap-6">
             <Link href="/devices" className="text-[var(--ink-secondary)] hover:text-[var(--columbia-blue)] transition-colors font-medium text-sm">
               Devices
             </Link>
@@ -230,26 +232,28 @@ export default function Home() {
               </>
             )}
           </div>
+          {/* Mobile Nav */}
+          <MobileNav isLoggedIn={isLoggedIn} onSignOut={handleSignOut} currentPath="/" />
         </div>
       </nav>
 
       {/* Hero Section */}
-      <section className="relative z-10 pt-20 pb-24 gradient-hero overflow-hidden">
+      <section className="relative z-10 pt-12 sm:pt-16 md:pt-20 pb-16 sm:pb-20 md:pb-24 gradient-hero overflow-hidden">
         <div
           ref={parallaxRef}
-          className="max-w-6xl mx-auto px-6"
+          className="max-w-6xl mx-auto px-4 sm:px-6"
           style={{ transform: `translateY(${parallaxOffset}px)` }}
         >
           <div className="max-w-3xl mx-auto text-center">
             {/* Lab Badge */}
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-[var(--border-light)] shadow-[var(--shadow-sm)] mb-8 animate-fade-in">
+            <div className="inline-flex items-center gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full bg-white border border-[var(--border-light)] shadow-[var(--shadow-sm)] mb-6 sm:mb-8 animate-fade-in">
               <div className="w-2 h-2 rounded-full bg-[var(--columbia-blue)] float-animation" />
-              <span className="text-sm text-[var(--ink-secondary)] font-medium">
+              <span className="text-xs sm:text-sm text-[var(--ink-secondary)] font-medium">
                 Sense · Empower · Augment
               </span>
             </div>
 
-            <h1 className="font-display text-4xl md:text-5xl lg:text-6xl text-[var(--ink)] mb-6 leading-[1.15] tracking-tight animate-fade-in-up text-balance">
+            <h1 className="font-display text-3xl sm:text-4xl md:text-5xl lg:text-6xl text-[var(--ink)] mb-4 sm:mb-6 leading-[1.15] tracking-tight animate-fade-in-up text-balance">
               Health Data Collection
               <br />
               <span className="text-[var(--columbia-blue)] relative">
@@ -275,18 +279,18 @@ export default function Home() {
               </span>
             </h1>
 
-            <p className="text-lg md:text-xl text-[var(--ink-secondary)] mb-10 max-w-2xl mx-auto leading-relaxed animate-fade-in-up delay-100">
+            <p className="text-base sm:text-lg md:text-xl text-[var(--ink-secondary)] mb-8 sm:mb-10 max-w-2xl mx-auto leading-relaxed animate-fade-in-up delay-100 px-2 sm:px-0">
               The SEA Lab at Columbia University studies human-computer interaction and AI/ML techniques to advance human health and well-being. Contribute your wearable data to support our research.
             </p>
 
-            <div className="flex flex-col sm:flex-row gap-4 justify-center animate-fade-in-up delay-200">
-              <Link href={isLoggedIn ? "/devices" : "/auth/register"}>
-                <Button size="lg" className="pulse-glow">
+            <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center animate-fade-in-up delay-200 px-4 sm:px-0">
+              <Link href={isLoggedIn ? "/devices" : "/auth/register"} className="w-full sm:w-auto">
+                <Button size="lg" className="pulse-glow w-full sm:w-auto">
                   Participate in Research
                 </Button>
               </Link>
-              <Link href="/devices">
-                <Button variant="outline" size="lg">
+              <Link href="/devices" className="w-full sm:w-auto">
+                <Button variant="outline" size="lg" className="w-full sm:w-auto">
                   View Supported Devices
                 </Button>
               </Link>
@@ -301,24 +305,24 @@ export default function Home() {
       </section>
 
       {/* Devices Section */}
-      <section className="relative z-10 py-16 bg-white border-y border-[var(--border-light)]">
-        <div className="max-w-6xl mx-auto px-6">
+      <section className="relative z-10 py-12 sm:py-16 bg-white border-y border-[var(--border-light)]">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6">
           <ScrollReveal>
-            <p className="text-center text-[var(--ink-tertiary)] uppercase tracking-widest text-xs mb-10 font-semibold">
+            <p className="text-center text-[var(--ink-tertiary)] uppercase tracking-widest text-xs mb-8 sm:mb-10 font-semibold">
               Supports 11+ Wearable Platforms
             </p>
           </ScrollReveal>
           <div
             ref={devicesRef}
-            className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3"
+            className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-8 gap-2 sm:gap-3"
           >
             {devices.map((device, index) => (
               <div
                 key={device.name}
                 style={getItemStyle(index)}
-                className="group flex flex-col items-center p-4 rounded-lg border border-transparent hover:border-[var(--border-light)] hover:bg-[var(--parchment)] transition-all duration-200 cursor-default"
+                className="group flex flex-col items-center p-3 sm:p-4 rounded-lg border border-transparent hover:border-[var(--border-light)] hover:bg-[var(--parchment)] transition-all duration-200 cursor-default"
               >
-                <div className="w-12 h-12 mb-2 rounded-lg bg-[var(--linen)] flex items-center justify-center overflow-hidden p-2 group-hover:scale-110 transition-transform duration-300">
+                <div className="w-10 h-10 sm:w-12 sm:h-12 mb-1.5 sm:mb-2 rounded-lg bg-[var(--linen)] flex items-center justify-center overflow-hidden p-1.5 sm:p-2 group-hover:scale-110 transition-transform duration-300">
                   <Image
                     src={device.logo}
                     alt={device.name}
@@ -338,15 +342,15 @@ export default function Home() {
       </section>
 
       {/* How It Works */}
-      <section className="relative z-10 py-20">
-        <div className="max-w-6xl mx-auto px-6">
+      <section className="relative z-10 py-14 sm:py-16 md:py-20">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6">
           <SectionTitle subtitle="Three simple steps to contribute your data">
             How It Works
           </SectionTitle>
 
           <div
             ref={stepsRef}
-            className="grid md:grid-cols-3 gap-6"
+            className="grid gap-4 sm:gap-6 md:grid-cols-3"
           >
             {[
               {
@@ -408,15 +412,15 @@ export default function Home() {
       </section>
 
       {/* Metrics Section */}
-      <section className="relative z-10 py-20 bg-[var(--parchment)]">
-        <div className="max-w-6xl mx-auto px-6">
+      <section className="relative z-10 py-14 sm:py-16 md:py-20 bg-[var(--parchment)]">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6">
           <SectionTitle subtitle="Comprehensive health metrics from your wearables">
             Data We Collect
           </SectionTitle>
 
           <div
             ref={metricsRef}
-            className="grid md:grid-cols-2 lg:grid-cols-4 gap-5"
+            className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5"
           >
             {metrics.map((metric, i) => (
               <div
@@ -427,15 +431,15 @@ export default function Home() {
                   transition: 'opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1), transform 0.6s cubic-bezier(0.22, 1, 0.36, 1)',
                   transitionDelay: `${i * 100}ms`,
                 }}
-                className="group p-6 rounded-lg bg-white border border-[var(--border-light)] hover:border-[var(--border-medium)] hover:shadow-[var(--shadow-md)] transition-all duration-200 text-center"
+                className="group p-4 sm:p-6 rounded-lg bg-white border border-[var(--border-light)] hover:border-[var(--border-medium)] hover:shadow-[var(--shadow-md)] transition-all duration-200 text-center"
               >
-                <div className={`w-14 h-14 mx-auto mb-4 rounded-lg flex items-center justify-center ${
+                <div className={`w-12 h-12 sm:w-14 sm:h-14 mx-auto mb-3 sm:mb-4 rounded-lg flex items-center justify-center ${
                   i % 2 === 0 ? 'bg-[var(--burgundy-pale)] text-[var(--burgundy)]' : 'bg-[var(--columbia-blue)]/10 text-[var(--columbia-blue)]'
                 } group-hover:scale-110 group-hover:rotate-3 transition-transform duration-300`}>
-                  <MetricIcon type={metric.iconType} className="w-7 h-7" />
+                  <MetricIcon type={metric.iconType} className="w-6 h-6 sm:w-7 sm:h-7" />
                 </div>
-                <h3 className="font-display text-lg text-[var(--ink)] mb-1">{metric.title}</h3>
-                <p className="text-[var(--ink-tertiary)] text-sm">{metric.desc}</p>
+                <h3 className="font-display text-base sm:text-lg text-[var(--ink)] mb-1">{metric.title}</h3>
+                <p className="text-[var(--ink-tertiary)] text-xs sm:text-sm">{metric.desc}</p>
               </div>
             ))}
           </div>
@@ -443,11 +447,11 @@ export default function Home() {
       </section>
 
       {/* Privacy Section */}
-      <section className="relative z-10 py-20">
-        <div className="max-w-4xl mx-auto px-6">
+      <section className="relative z-10 py-14 sm:py-16 md:py-20">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6">
           <ScrollReveal variant="scale">
             <Card className="overflow-hidden border-[var(--columbia-blue)]/20">
-              <div className="relative p-10 md:p-14">
+              <div className="relative p-6 sm:p-10 md:p-14">
                 <div className="absolute inset-0 bg-[var(--columbia-blue)]/5" />
 
                 <div className="relative text-center">
@@ -499,8 +503,8 @@ export default function Home() {
       </section>
 
       {/* CTA Section - Scientific Elegance */}
-      <section className="relative z-10 py-24 overflow-hidden">
-        <div className="max-w-6xl mx-auto px-6">
+      <section className="relative z-10 py-16 sm:py-20 md:py-24 overflow-hidden">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6">
           <ScrollReveal>
             <div className="relative rounded-2xl overflow-hidden bg-gradient-to-br from-[#0d2847] via-[var(--columbia-blue)] to-[#1a3a5c] shadow-2xl">
               {/* Animated Pulse Grid Background */}
@@ -563,7 +567,7 @@ export default function Home() {
               </div>
 
               {/* Content */}
-              <div className="relative px-8 py-16 md:py-20 lg:py-24">
+              <div className="relative px-4 sm:px-8 py-12 sm:py-16 md:py-20 lg:py-24">
                 <div className="max-w-2xl mx-auto text-center">
                   {/* Decorative top accent */}
                   <div className="flex items-center justify-center gap-3 mb-8">
@@ -577,7 +581,7 @@ export default function Home() {
                   </div>
 
                   {/* Main heading with flourish */}
-                  <h2 className="font-display text-4xl md:text-5xl lg:text-6xl text-white mb-4 leading-[1.1] tracking-tight">
+                  <h2 className="font-display text-3xl sm:text-4xl md:text-5xl lg:text-6xl text-white mb-4 leading-[1.1] tracking-tight">
                     Ready to
                     <span className="block mt-1 relative">
                       <span className="relative z-10 bg-gradient-to-r from-white via-[var(--gold)] to-white bg-clip-text text-transparent bg-[length:200%_auto] cta-shimmer-text">
@@ -587,17 +591,17 @@ export default function Home() {
                   </h2>
 
                   {/* Subtext with better hierarchy */}
-                  <p className="text-white/70 text-lg md:text-xl mb-10 max-w-lg mx-auto leading-relaxed">
+                  <p className="text-white/70 text-base sm:text-lg md:text-xl mb-8 sm:mb-10 max-w-lg mx-auto leading-relaxed px-2">
                     Join our research study at <span className="text-white/90 font-medium">Columbia University</span> and help advance the future of health technology.
                   </p>
 
                   {/* CTA Button Group */}
-                  <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
-                    <Link href={isLoggedIn ? "/devices" : "/auth/register"} className="group">
-                      <button className="relative px-8 py-4 bg-white text-[var(--columbia-blue)] font-bold rounded-lg overflow-hidden transition-all duration-300 shadow-[0_4px_20px_rgba(0,0,0,0.2)] hover:shadow-[0_8px_30px_rgba(0,0,0,0.3)] hover:scale-[1.02] active:scale-[0.98]">
+                  <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center items-center px-2">
+                    <Link href={isLoggedIn ? "/devices" : "/auth/register"} className="group w-full sm:w-auto">
+                      <button className="relative w-full sm:w-auto px-6 sm:px-8 py-3 sm:py-4 bg-white text-[var(--columbia-blue)] font-bold rounded-lg overflow-hidden transition-all duration-300 shadow-[0_4px_20px_rgba(0,0,0,0.2)] hover:shadow-[0_8px_30px_rgba(0,0,0,0.3)] hover:scale-[1.02] active:scale-[0.98]">
                         {/* Button shimmer effect */}
                         <span className="absolute inset-0 bg-gradient-to-r from-transparent via-[var(--columbia-blue)]/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700" />
-                        <span className="relative flex items-center gap-2">
+                        <span className="relative flex items-center justify-center gap-2">
                           Start Participation
                           <svg className="w-4 h-4 transition-transform duration-300 group-hover:translate-x-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M13 7l5 5m0 0l-5 5m5-5H6" />
@@ -606,8 +610,8 @@ export default function Home() {
                       </button>
                     </Link>
 
-                    <Link href="/devices" className="group">
-                      <button className="px-6 py-4 text-white/80 font-medium rounded-lg border border-white/20 hover:border-white/40 hover:bg-white/5 hover:text-white transition-all duration-300 flex items-center gap-2">
+                    <Link href="/devices" className="group w-full sm:w-auto">
+                      <button className="w-full sm:w-auto px-5 sm:px-6 py-3 sm:py-4 text-white/80 font-medium rounded-lg border border-white/20 hover:border-white/40 hover:bg-white/5 hover:text-white transition-all duration-300 flex items-center justify-center gap-2">
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z" />
                         </svg>
@@ -617,8 +621,8 @@ export default function Home() {
                   </div>
 
                   {/* Trust indicators */}
-                  <div className="mt-12 pt-8 border-t border-white/10">
-                    <div className="flex flex-wrap justify-center items-center gap-6 md:gap-10 text-white/50 text-sm">
+                  <div className="mt-8 sm:mt-12 pt-6 sm:pt-8 border-t border-white/10">
+                    <div className="flex flex-wrap justify-center items-center gap-4 sm:gap-6 md:gap-10 text-white/50 text-xs sm:text-sm">
                       <div className="flex items-center gap-2">
                         <svg className="w-4 h-4 text-green-400/70" fill="currentColor" viewBox="0 0 20 20">
                           <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
@@ -651,9 +655,9 @@ export default function Home() {
 
       {/* Footer */}
       <footer className="relative z-10 border-t border-[var(--border-light)] bg-white">
-        <div className="max-w-6xl mx-auto px-6 py-12">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-12">
           <ScrollReveal>
-            <div className="grid md:grid-cols-4 gap-10">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8 sm:gap-10">
               <div className="md:col-span-2">
                 <Link href="/" className="flex items-center gap-3 mb-4">
                   <div className="w-9 h-9 rounded-lg overflow-hidden">

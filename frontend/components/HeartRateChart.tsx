@@ -76,22 +76,22 @@ export default function HeartRateChart({ data, height = 256 }: HeartRateChartPro
   return (
     <div>
       {/* Stats */}
-      <div className="flex gap-6 mb-4">
-        <div>
+      <div className="flex flex-wrap gap-4 sm:gap-6 mb-4">
+        <div className="min-w-[70px]">
           <p className="text-xs text-[var(--ink-tertiary)] uppercase tracking-wide">Average</p>
-          <p className="text-2xl font-display text-[var(--burgundy)]">{avgValue} <span className="text-sm text-[var(--ink-tertiary)]">bpm</span></p>
+          <p className="text-xl sm:text-2xl font-display text-[var(--burgundy)]">{avgValue} <span className="text-xs sm:text-sm text-[var(--ink-tertiary)]">bpm</span></p>
         </div>
-        <div>
+        <div className="min-w-[70px]">
           <p className="text-xs text-[var(--ink-tertiary)] uppercase tracking-wide">Min</p>
-          <p className="text-2xl font-display text-[var(--columbia-blue)]">{minValue} <span className="text-sm text-[var(--ink-tertiary)]">bpm</span></p>
+          <p className="text-xl sm:text-2xl font-display text-[var(--columbia-blue)]">{minValue} <span className="text-xs sm:text-sm text-[var(--ink-tertiary)]">bpm</span></p>
         </div>
-        <div>
+        <div className="min-w-[70px]">
           <p className="text-xs text-[var(--ink-tertiary)] uppercase tracking-wide">Max</p>
-          <p className="text-2xl font-display text-[var(--burgundy)]">{maxValue} <span className="text-sm text-[var(--ink-tertiary)]">bpm</span></p>
+          <p className="text-xl sm:text-2xl font-display text-[var(--burgundy)]">{maxValue} <span className="text-xs sm:text-sm text-[var(--ink-tertiary)]">bpm</span></p>
         </div>
-        <div>
+        <div className="min-w-[70px]">
           <p className="text-xs text-[var(--ink-tertiary)] uppercase tracking-wide">Data Points</p>
-          <p className="text-2xl font-display text-[var(--ink)]">{sortedData.length}</p>
+          <p className="text-xl sm:text-2xl font-display text-[var(--ink)]">{sortedData.length}</p>
         </div>
       </div>
 

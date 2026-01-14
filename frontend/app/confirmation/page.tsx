@@ -103,19 +103,19 @@ function ConfirmationContent() {
       <main className="min-h-screen bg-[var(--ivory)]">
         <div className="fixed inset-0 pointer-events-none gradient-mesh" />
         <nav className="relative z-10 border-b border-[var(--border-light)] bg-white/90 backdrop-blur-sm">
-          <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
-            <Link href="/" className="flex items-center gap-3 group">
-              <div className="w-10 h-10 rounded-lg overflow-hidden shadow-[var(--shadow-md)]">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between">
+            <Link href="/" className="flex items-center gap-2 sm:gap-3 group">
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg overflow-hidden shadow-[var(--shadow-md)]">
                 <Image src="/logos/sea-logo.jpg" alt="SEA Lab" width={40} height={40} className="object-cover w-full h-full" />
               </div>
               <div className="flex flex-col">
-                <span className="font-display text-lg text-[var(--ink)] leading-tight">SEA Lab</span>
-                <span className="text-[11px] text-[var(--ink-tertiary)] tracking-wide">Columbia University</span>
+                <span className="font-display text-base sm:text-lg text-[var(--ink)] leading-tight">SEA Lab</span>
+                <span className="text-[10px] sm:text-[11px] text-[var(--ink-tertiary)] tracking-wide">Columbia University</span>
               </div>
             </Link>
           </div>
         </nav>
-        <div className="relative z-10 max-w-3xl mx-auto px-6 py-12 text-center">
+        <div className="relative z-10 max-w-3xl mx-auto px-4 sm:px-6 py-8 sm:py-12 text-center">
           <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-[var(--error-light)] flex items-center justify-center">
             <svg className="w-8 h-8 text-[var(--error)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -136,9 +136,9 @@ function ConfirmationContent() {
 
       {/* Navigation */}
       <nav className="relative z-10 border-b border-[var(--border-light)] bg-white/90 backdrop-blur-sm">
-        <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-3 group">
-            <div className="w-10 h-10 rounded-lg overflow-hidden shadow-[var(--shadow-md)] group-hover:shadow-[var(--shadow-lg)] transition-shadow">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between">
+          <Link href="/" className="flex items-center gap-2 sm:gap-3 group">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg overflow-hidden shadow-[var(--shadow-md)] group-hover:shadow-[var(--shadow-lg)] transition-shadow">
               <Image
                 src="/logos/sea-logo.jpg"
                 alt="SEA Lab"
@@ -148,31 +148,31 @@ function ConfirmationContent() {
               />
             </div>
             <div className="flex flex-col">
-              <span className="font-display text-lg text-[var(--ink)] leading-tight">SEA Lab</span>
-              <span className="text-[11px] text-[var(--ink-tertiary)] tracking-wide">Columbia University</span>
+              <span className="font-display text-base sm:text-lg text-[var(--ink)] leading-tight">SEA Lab</span>
+              <span className="text-[10px] sm:text-[11px] text-[var(--ink-tertiary)] tracking-wide">Columbia University</span>
             </div>
           </Link>
         </div>
       </nav>
 
       {/* Content */}
-      <div className="relative z-10 max-w-3xl mx-auto px-6 py-12">
+      <div className="relative z-10 max-w-3xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
         {/* Success Header */}
-        <div className="text-center mb-10">
-          <div className="relative w-20 h-20 mx-auto mb-6">
+        <div className="text-center mb-8 sm:mb-10">
+          <div className="relative w-16 h-16 sm:w-20 sm:h-20 mx-auto mb-5 sm:mb-6">
             {/* Success circle */}
             <div className="absolute inset-0 rounded-full bg-[var(--success)] shadow-[var(--shadow-lg)]" />
             <div className="absolute inset-0 rounded-full flex items-center justify-center">
-              <svg className="w-10 h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-8 h-8 sm:w-10 sm:h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
               </svg>
             </div>
           </div>
 
-          <h1 className="font-display text-3xl md:text-4xl text-[var(--ink)] mb-3 animate-fade-in-up">
+          <h1 className="font-display text-2xl sm:text-3xl md:text-4xl text-[var(--ink)] mb-2 sm:mb-3 animate-fade-in-up">
             Upload <span className="text-[var(--success)]">Successful!</span>
           </h1>
-          <p className="text-[var(--ink-secondary)] text-lg animate-fade-in-up delay-100">
+          <p className="text-[var(--ink-secondary)] text-base sm:text-lg animate-fade-in-up delay-100">
             Your {device.name} data has been processed and is ready
           </p>
         </div>
@@ -182,7 +182,7 @@ function ConfirmationContent() {
           <CardBody className="p-6">
             <h2 className="font-display text-xl text-[var(--ink)] mb-5">Upload Summary</h2>
 
-            <div className="grid md:grid-cols-2 gap-4 mb-6">
+            <div className="grid gap-3 sm:gap-4 sm:grid-cols-2 mb-5 sm:mb-6">
               <div className="flex items-center gap-3 p-3 rounded-lg bg-[var(--parchment)]">
                 <div className="w-10 h-10 rounded-lg bg-[var(--burgundy-pale)] flex items-center justify-center">
                   <span className="text-lg">{device.icon}</span>
@@ -259,7 +259,7 @@ function ConfirmationContent() {
         </Card>
 
         {/* Next Steps */}
-        <div className="grid md:grid-cols-2 gap-4 mb-6">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 mb-5 sm:mb-6">
           <Card hover accent="blue">
             <CardBody className="p-5">
               <div className="w-12 h-12 rounded-lg bg-[var(--columbia-blue)]/10 flex items-center justify-center mb-4">

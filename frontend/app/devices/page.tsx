@@ -1,33 +1,116 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { Suspense, useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import Button from '@/components/Button';
 import Card, { CardBody } from '@/components/Card';
+import MobileNav from '@/components/MobileNav';
 import { getAuthToken, redirectToLogin, isAuthenticated, removeAuthToken } from '@/lib/auth';
 
-const oauthDevices = [
-  { id: 'fitbit', name: 'Fitbit', logo: '/logos/fitbit-logo.jpg', desc: 'Trackers, Sense, Versa, Charge' },
-  { id: 'oura', name: 'Oura Ring', logo: '/logos/oura-logo.png', desc: 'Gen 2, Gen 3, Horizon' },
-  { id: 'whoop', name: 'WHOOP', logo: '/logos/whoop-logo.png', desc: 'WHOOP 4.0, 3.0' },
-  { id: 'googlefit', name: 'Google Fit', logo: '/logos/googlefit-logo.png', desc: 'Android ecosystem' },
+interface Device {
+  id: string;
+  name: string;
+  logo: string;
+  description: string;
+  methods: {
+    oauth?: boolean;
+    manual?: {
+      enabled: boolean;
+      format: string;
+    };
+  };
+  accent?: 'blue' | 'burgundy';
+}
+
+// Unified device list - alphabetically sorted
+const devices: Device[] = [
+  {
+    id: 'apple',
+    name: 'Apple Health',
+    logo: '/logos/applehealth-logo.webp',
+    description: 'iPhone Health app',
+    methods: { manual: { enabled: true, format: 'ZIP export' } },
+    accent: 'burgundy'
+  },
+  {
+    id: 'fitbit',
+    name: 'Fitbit',
+    logo: '/logos/fitbit-logo.jpg',
+    description: 'Trackers, Sense, Versa, Charge',
+    methods: {
+      oauth: true,
+      manual: { enabled: true, format: 'ZIP/JSON export' }
+    },
+    accent: 'blue'
+  },
+  {
+    id: 'garmin',
+    name: 'Garmin',
+    logo: '/logos/garmin-logo.png',
+    description: 'Fitness trackers & smartwatches',
+    methods: { manual: { enabled: true, format: '.FIT files' } },
+    accent: 'burgundy'
+  },
+  {
+    id: 'googlefit',
+    name: 'Google Fit',
+    logo: '/logos/googlefit-logo.png',
+    description: 'Android ecosystem',
+    methods: { oauth: true },
+    accent: 'blue'
+  },
+  {
+    id: 'healthconnect',
+    name: 'Health Connect',
+    logo: '/logos/googlefit-logo.png',
+    description: 'Android health data platform',
+    methods: { manual: { enabled: true, format: 'JSON export' } },
+    accent: 'blue'
+  },
+  {
+    id: 'oura',
+    name: 'Oura Ring',
+    logo: '/logos/oura-logo.png',
+    description: 'Gen 2, Gen 3, Horizon',
+    methods: {
+      oauth: true,
+      manual: { enabled: true, format: 'CSV export' }
+    },
+    accent: 'burgundy'
+  },
+  {
+    id: 'samsung',
+    name: 'Samsung Health',
+    logo: '/logos/samsung-logo.webp',
+    description: 'Samsung Galaxy devices',
+    methods: { manual: { enabled: true, format: 'CSV export' } },
+    accent: 'burgundy'
+  },
+  {
+    id: 'whoop',
+    name: 'WHOOP',
+    logo: '/logos/whoop-logo.png',
+    description: 'WHOOP 4.0, 3.0',
+    methods: {
+      oauth: true,
+      manual: { enabled: true, format: 'CSV export' }
+    },
+    accent: 'burgundy'
+  },
+  {
+    id: 'xiaomi',
+    name: 'Xiaomi Mi Fitness',
+    logo: '/logos/garmin-logo.png',
+    description: 'Mi Band & smartwatches',
+    methods: { manual: { enabled: true, format: 'JSON/CSV' } },
+    accent: 'blue'
+  },
 ];
 
-const uploadDevices = [
-  { id: 'apple', name: 'Apple Health', logo: '/logos/applehealth-logo.webp', format: 'ZIP export', accent: 'burgundy' },
-  { id: 'healthconnect', name: 'Health Connect', logo: '/logos/googlefit-logo.png', format: 'JSON export', accent: 'blue' },
-  { id: 'garmin', name: 'Garmin', logo: '/logos/garmin-logo.png', format: '.FIT files', accent: 'burgundy' },
-  { id: 'samsung', name: 'Samsung Health', logo: '/logos/samsung-logo.webp', format: 'CSV export', accent: 'blue' },
-  { id: 'xiaomi', name: 'Xiaomi Mi Fitness', logo: '/logos/garmin-logo.png', format: 'JSON/CSV', accent: 'burgundy' },
-  { id: 'polar', name: 'Polar', logo: '/logos/polar-logo.png', format: 'TCX/CSV', accent: 'blue' },
-  { id: 'suunto', name: 'Suunto', logo: '/logos/polar-logo.png', format: 'GPX/CSV', accent: 'burgundy' },
-];
-
-export default function DevicesPage() {
+function DevicesContent() {
   const searchParams = useSearchParams();
-  const [selectedTab, setSelectedTab] = useState<'oauth' | 'upload'>('oauth');
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [connectedDevices, setConnectedDevices] = useState<Set<string>>(new Set());
@@ -61,7 +144,7 @@ export default function DevicesPage() {
 
         if (response.ok) {
           const data = await response.json();
-          const deviceTypes = new Set(data.data.map((d: { type: string }) => d.type));
+          const deviceTypes = new Set<string>(data.data.map((d: { type: string }) => d.type));
           setConnectedDevices(deviceTypes);
         }
       } catch (error) {
@@ -78,7 +161,7 @@ export default function DevicesPage() {
     const status = searchParams.get('status');
 
     if (connected && status === 'success') {
-      const deviceName = oauthDevices.find(d => d.id === connected)?.name || connected;
+      const deviceName = devices.find(d => d.id === connected)?.name || connected;
       setSuccessMessage(`${deviceName} connected successfully! Your data will sync in the background.`);
 
       // Add to connected devices
@@ -91,7 +174,7 @@ export default function DevicesPage() {
       window.history.replaceState({}, '', '/devices');
     } else if (status === 'error') {
       const device = searchParams.get('device');
-      const deviceName = oauthDevices.find(d => d.id === device)?.name || device;
+      const deviceName = devices.find(d => d.id === device)?.name || device;
       setErrorMessage(`Failed to connect ${deviceName}. Please try again.`);
 
       setTimeout(() => setErrorMessage(null), 10000);
@@ -122,9 +205,9 @@ export default function DevicesPage() {
 
       {/* Navigation */}
       <nav className="relative z-10 border-b border-[var(--border-light)] bg-white/90 backdrop-blur-sm">
-        <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-3 group">
-            <div className="w-10 h-10 rounded-lg overflow-hidden shadow-[var(--shadow-md)] group-hover:shadow-[var(--shadow-lg)] transition-shadow">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between">
+          <Link href="/" className="flex items-center gap-2 sm:gap-3 group">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg overflow-hidden shadow-[var(--shadow-md)] group-hover:shadow-[var(--shadow-lg)] transition-shadow">
               <Image
                 src="/logos/sea-logo.jpg"
                 alt="SEA Lab"
@@ -134,11 +217,12 @@ export default function DevicesPage() {
               />
             </div>
             <div className="flex flex-col">
-              <span className="font-display text-lg text-[var(--ink)] leading-tight">SEA Lab</span>
-              <span className="text-[11px] text-[var(--ink-tertiary)] tracking-wide">Columbia University</span>
+              <span className="font-display text-base sm:text-lg text-[var(--ink)] leading-tight">SEA Lab</span>
+              <span className="text-[10px] sm:text-[11px] text-[var(--ink-tertiary)] tracking-wide">Columbia University</span>
             </div>
           </Link>
-          <div className="flex items-center gap-3">
+          {/* Desktop Nav */}
+          <div className="hidden md:flex items-center gap-3">
             <Link href="/history">
               <Button variant="ghost" size="sm">History</Button>
             </Link>
@@ -170,26 +254,28 @@ export default function DevicesPage() {
               </>
             )}
           </div>
+          {/* Mobile Nav */}
+          <MobileNav isLoggedIn={isLoggedIn} onSignOut={handleSignOut} currentPath="/devices" />
         </div>
       </nav>
 
       {/* Content */}
-      <div className="relative z-10 max-w-5xl mx-auto px-6 py-12">
+      <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
         {/* Header */}
-        <div className="text-center mb-10">
+        <div className="text-center mb-8 sm:mb-10">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 text-[var(--ink-tertiary)] hover:text-[var(--columbia-blue)] transition-colors mb-6 group text-sm"
+            className="inline-flex items-center gap-2 text-[var(--ink-tertiary)] hover:text-[var(--columbia-blue)] transition-colors mb-4 sm:mb-6 group text-sm"
           >
             <svg className="w-4 h-4 group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
             </svg>
             Back to Home
           </Link>
-          <h1 className="font-display text-3xl md:text-4xl text-[var(--ink)] mb-3">
+          <h1 className="font-display text-2xl sm:text-3xl md:text-4xl text-[var(--ink)] mb-2 sm:mb-3">
             Connect Your <span className="text-[var(--columbia-blue)]">Devices</span>
           </h1>
-          <p className="text-[var(--ink-secondary)] text-lg max-w-xl mx-auto">
+          <p className="text-[var(--ink-secondary)] text-base sm:text-lg max-w-xl mx-auto px-2">
             Choose your wearable platform to start contributing health data
           </p>
         </div>
@@ -229,80 +315,49 @@ export default function DevicesPage() {
           </div>
         )}
 
-        {/* Tabs */}
-        <div className="flex justify-center mb-10">
-          <div className="inline-flex rounded-lg p-1 bg-white border border-[var(--border-light)] shadow-[var(--shadow-sm)]">
-            <button
-              onClick={() => setSelectedTab('oauth')}
-              className={`px-5 py-2.5 rounded-md font-semibold text-sm transition-all duration-200 ${
-                selectedTab === 'oauth'
-                  ? 'bg-[var(--columbia-blue)] text-white shadow-[var(--shadow-sm)]'
-                  : 'text-[var(--ink-secondary)] hover:text-[var(--columbia-blue)]'
-              }`}
+        {/* All Devices Grid */}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 mb-8">
+          {devices.map((device) => (
+            <Card
+              key={device.id}
+              hover
+              accent={device.accent || 'blue'}
+              className="group"
             >
-              <span className="flex items-center gap-2">
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
-                </svg>
-                OAuth Connect
-              </span>
-            </button>
-            <button
-              onClick={() => setSelectedTab('upload')}
-              className={`px-5 py-2.5 rounded-md font-semibold text-sm transition-all duration-200 ${
-                selectedTab === 'upload'
-                  ? 'bg-[var(--burgundy)] text-white shadow-[var(--shadow-sm)]'
-                  : 'text-[var(--ink-secondary)] hover:text-[var(--columbia-blue)]'
-              }`}
-            >
-              <span className="flex items-center gap-2">
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-                </svg>
-                Manual Upload
-              </span>
-            </button>
-          </div>
-        </div>
+              <CardBody className="p-4">
+                <div className="flex items-start gap-3">
+                  <div className="w-12 h-12 rounded-lg bg-[var(--linen)] flex items-center justify-center group-hover:scale-105 transition-transform duration-200 overflow-hidden p-2">
+                    <Image
+                      src={device.logo}
+                      alt={device.name}
+                      width={48}
+                      height={48}
+                      className="object-contain w-full h-full"
+                    />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <h3 className="font-display text-base text-[var(--ink)] mb-0.5">{device.name}</h3>
+                    <p className="text-[var(--ink-tertiary)] text-xs mb-2.5">
+                      {device.description}
+                      {device.methods.manual && (
+                        <span className={`block font-medium mt-0.5 ${device.accent === 'burgundy' ? 'text-[var(--burgundy)]' : 'text-[var(--columbia-blue)]'}`}>
+                          {device.methods.manual.format}
+                        </span>
+                      )}
+                    </p>
 
-        {/* OAuth Devices */}
-        {selectedTab === 'oauth' && (
-          <div className="animate-fade-in">
-            <div className="mb-6">
-              <div className="flex items-center gap-2 mb-1">
-                <div className="w-2 h-2 rounded-full bg-[var(--columbia-blue)]" />
-                <h2 className="font-display text-xl text-[var(--ink)]">Automatic Sync</h2>
-              </div>
-              <p className="text-[var(--ink-tertiary)] text-sm ml-4">
-                Connect once and your data syncs automatically every day
-              </p>
-            </div>
-
-            <div className="grid md:grid-cols-2 gap-5 mb-8">
-              {oauthDevices.map((device) => (
-                <Card key={device.id} hover accent="blue" className="group">
-                  <CardBody className="p-5">
-                    <div className="flex items-start gap-4">
-                      <div className="w-14 h-14 rounded-lg bg-[var(--linen)] flex items-center justify-center group-hover:scale-105 transition-transform duration-200 overflow-hidden p-2">
-                        <Image
-                          src={device.logo}
-                          alt={device.name}
-                          width={56}
-                          height={56}
-                          className="object-contain w-full h-full"
-                        />
-                      </div>
-                      <div className="flex-1">
-                        <h3 className="font-display text-lg text-[var(--ink)] mb-0.5">{device.name}</h3>
-                        <p className="text-[var(--ink-tertiary)] text-sm mb-3">{device.desc}</p>
+                    {/* Action Buttons */}
+                    {device.methods.oauth && device.methods.manual ? (
+                      // Device with both OAuth and Manual options
+                      <div className="flex gap-2">
                         {connectedDevices.has(device.id) ? (
                           <Button
                             variant="outline"
                             size="sm"
-                            className="w-full cursor-default"
+                            className="flex-1 cursor-default"
                             disabled
                           >
-                            <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <svg className="w-3.5 h-3.5 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                             </svg>
                             Connected
@@ -311,136 +366,98 @@ export default function DevicesPage() {
                           <Button
                             variant="secondary"
                             size="sm"
-                            className="w-full"
+                            className="flex-1"
                             onClick={() => handleOAuthConnect(device.id)}
                           >
-                            Connect with {device.name}
+                            Connect
                           </Button>
                         )}
-                      </div>
-                    </div>
-                  </CardBody>
-                </Card>
-              ))}
-            </div>
-
-            <Card className="border-[var(--columbia-blue)]/20 bg-[var(--columbia-blue)]/5">
-              <CardBody className="p-5">
-                <div className="flex items-start gap-3">
-                  <div className="w-9 h-9 rounded-lg bg-[var(--columbia-blue)]/10 flex items-center justify-center flex-shrink-0">
-                    <svg className="w-4 h-4 text-[var(--columbia-blue)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                  </div>
-                  <div>
-                    <h3 className="font-display text-[var(--ink)] mb-2 text-sm">How OAuth Works</h3>
-                    <ol className="space-y-1.5 text-[var(--ink-secondary)] text-sm">
-                      <li className="flex items-center gap-2">
-                        <span className="w-5 h-5 rounded-full bg-[var(--columbia-blue)]/10 text-[var(--columbia-blue)] text-xs flex items-center justify-center font-semibold">1</span>
-                        Click &quot;Connect&quot; on your device
-                      </li>
-                      <li className="flex items-center gap-2">
-                        <span className="w-5 h-5 rounded-full bg-[var(--columbia-blue)]/10 text-[var(--columbia-blue)] text-xs flex items-center justify-center font-semibold">2</span>
-                        Authorize access on the device&apos;s website
-                      </li>
-                      <li className="flex items-center gap-2">
-                        <span className="w-5 h-5 rounded-full bg-[var(--columbia-blue)]/10 text-[var(--columbia-blue)] text-xs flex items-center justify-center font-semibold">3</span>
-                        We fetch your last 30 days of data automatically
-                      </li>
-                      <li className="flex items-center gap-2">
-                        <span className="w-5 h-5 rounded-full bg-[var(--columbia-blue)]/10 text-[var(--columbia-blue)] text-xs flex items-center justify-center font-semibold">4</span>
-                        New data syncs daily without any action needed
-                      </li>
-                    </ol>
-                  </div>
-                </div>
-              </CardBody>
-            </Card>
-          </div>
-        )}
-
-        {/* Manual Upload Devices */}
-        {selectedTab === 'upload' && (
-          <div className="animate-fade-in">
-            <div className="mb-6">
-              <div className="flex items-center gap-2 mb-1">
-                <div className="w-2 h-2 rounded-full bg-[var(--burgundy)]" />
-                <h2 className="font-display text-xl text-[var(--ink)]">Manual Data Upload</h2>
-              </div>
-              <p className="text-[var(--ink-tertiary)] text-sm ml-4">
-                Export data from your app and upload it here
-              </p>
-            </div>
-
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
-              {uploadDevices.map((device) => (
-                <Card key={device.id} hover accent={device.accent === 'burgundy' ? 'burgundy' : 'blue'} className="group">
-                  <CardBody className="p-4">
-                    <div className="flex items-start gap-3">
-                      <div className="w-12 h-12 rounded-lg bg-[var(--linen)] flex items-center justify-center group-hover:scale-105 transition-transform duration-200 overflow-hidden p-2">
-                        <Image
-                          src={device.logo}
-                          alt={device.name}
-                          width={48}
-                          height={48}
-                          className="object-contain w-full h-full"
-                        />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <h3 className="font-display text-[var(--ink)] mb-0.5">{device.name}</h3>
-                        <p className={`text-xs mb-2.5 font-medium ${device.accent === 'burgundy' ? 'text-[var(--burgundy)]' : 'text-[var(--columbia-blue)]'}`}>
-                          {device.format}
-                        </p>
-                        <Link href={`/upload?device=${device.id}`}>
+                        <Link href={`/upload?device=${device.id}`} className="flex-1">
                           <Button variant="outline" size="sm" className="w-full">
                             Upload
                           </Button>
                         </Link>
                       </div>
-                    </div>
-                  </CardBody>
-                </Card>
-              ))}
-            </div>
+                    ) : device.methods.oauth ? (
+                      // OAuth only
+                      connectedDevices.has(device.id) ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="w-full cursor-default"
+                          disabled
+                        >
+                          <svg className="w-3.5 h-3.5 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                          </svg>
+                          Connected
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          className="w-full"
+                          onClick={() => handleOAuthConnect(device.id)}
+                        >
+                          Connect
+                        </Button>
+                      )
+                    ) : (
+                      // Manual upload only
+                      <Link href={`/upload?device=${device.id}`}>
+                        <Button variant="outline" size="sm" className="w-full">
+                          Upload
+                        </Button>
+                      </Link>
+                    )}
+                  </div>
+                </div>
+              </CardBody>
+            </Card>
+          ))}
+        </div>
 
-            <div className="grid md:grid-cols-2 gap-4">
-              <Card className="border-[var(--burgundy)]/20 bg-[var(--burgundy-pale)]">
-                <CardBody className="p-4">
-                  <div className="flex items-start gap-3">
-                    <span className="text-xl">📋</span>
-                    <div>
-                      <h3 className="font-display text-[var(--ink)] mb-1 text-sm">Export Instructions</h3>
-                      <p className="text-[var(--ink-tertiary)] text-sm">
-                        Each device has a different export process. We&apos;ll guide you through it after selecting your device.
-                      </p>
-                    </div>
-                  </div>
-                </CardBody>
-              </Card>
-              <Card className="border-[var(--columbia-blue)]/20 bg-[var(--columbia-blue)]/5">
-                <CardBody className="p-4">
-                  <div className="flex items-start gap-3">
-                    <span className="text-xl">📦</span>
-                    <div>
-                      <h3 className="font-display text-[var(--ink)] mb-1 text-sm">Supported Formats</h3>
-                      <p className="text-[var(--ink-tertiary)] text-sm">
-                        ZIP, FIT, CSV, XML, TCX, GPX, JSON. Max file size: 100MB.
-                      </p>
-                    </div>
-                  </div>
-                </CardBody>
-              </Card>
-            </div>
-          </div>
-        )}
+        {/* Info Cards */}
+        <div className="grid gap-4 sm:grid-cols-2 mb-8">
+          <Card className="border-[var(--columbia-blue)]/20 bg-[var(--columbia-blue)]/5">
+            <CardBody className="p-4">
+              <div className="flex items-start gap-3">
+                <div className="w-9 h-9 rounded-lg bg-[var(--columbia-blue)]/10 flex items-center justify-center flex-shrink-0">
+                  <svg className="w-4 h-4 text-[var(--columbia-blue)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                  </svg>
+                </div>
+                <div>
+                  <h3 className="font-display text-[var(--ink)] mb-1 text-sm">OAuth Connect</h3>
+                  <p className="text-[var(--ink-tertiary)] text-sm">
+                    One-time authorization. We&apos;ll automatically sync your data daily.
+                  </p>
+                </div>
+              </div>
+            </CardBody>
+          </Card>
+          <Card className="border-[var(--burgundy)]/20 bg-[var(--burgundy-pale)]">
+            <CardBody className="p-4">
+              <div className="flex items-start gap-3">
+                <span className="text-xl">📦</span>
+                <div>
+                  <h3 className="font-display text-[var(--ink)] mb-1 text-sm">Manual Upload</h3>
+                  <p className="text-[var(--ink-tertiary)] text-sm">
+                    Export data from your app and upload it here. Supports ZIP, FIT, CSV, JSON, and more.
+                  </p>
+                </div>
+              </div>
+            </CardBody>
+          </Card>
+        </div>
 
         {/* Help CTA */}
-        <Card className="mt-10 overflow-hidden">
+        <Card className="mt-8 sm:mt-10 overflow-hidden">
           <div className="relative">
             <div className="absolute inset-0 bg-gradient-to-r from-[var(--burgundy-pale)] via-transparent to-[var(--columbia-blue)]/5" />
-            <CardBody className="relative p-8 text-center">
-              <h2 className="font-display text-xl text-[var(--ink)] mb-2">Need Help?</h2>
-              <p className="text-[var(--ink-tertiary)] mb-5 text-sm">
+            <CardBody className="relative p-6 sm:p-8 text-center">
+              <h2 className="font-display text-lg sm:text-xl text-[var(--ink)] mb-2">Need Help?</h2>
+              <p className="text-[var(--ink-tertiary)] mb-4 sm:mb-5 text-sm">
                 Check our documentation for detailed export instructions
               </p>
               <Button variant="outline">View Documentation</Button>
@@ -449,5 +466,17 @@ export default function DevicesPage() {
         </Card>
       </div>
     </main>
+  );
+}
+
+export default function DevicesPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-[var(--ivory)] flex items-center justify-center">
+        <div className="w-10 h-10 rounded-full border-2 border-[var(--columbia-blue)] border-t-transparent animate-spin" />
+      </div>
+    }>
+      <DevicesContent />
+    </Suspense>
   );
 }

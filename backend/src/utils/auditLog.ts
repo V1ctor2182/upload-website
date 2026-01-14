@@ -8,6 +8,7 @@ export type AuditAction =
   | 'trigger_sync'
   | 'disable_source'
   | 'enable_source'
+  | 'verify_source'
   | 'ack_error'
   | 'promote_user'
   | 'view_user_details'

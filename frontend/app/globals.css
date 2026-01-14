@@ -796,3 +796,159 @@ blockquote {
   font-style: italic;
   color: var(--ink-secondary);
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   MOBILE RESPONSIVE STYLES
+   Custom xs breakpoint and mobile optimizations
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Custom xs breakpoint (375px) - between default and sm */
+@media (min-width: 375px) {
+  .xs\:grid-cols-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .xs\:flex-row {
+    flex-direction: row;
+  }
+  .xs\:text-base {
+    font-size: 1rem;
+    line-height: 1.5rem;
+  }
+  .xs\:gap-4 {
+    gap: 1rem;
+  }
+  .xs\:px-5 {
+    padding-left: 1.25rem;
+    padding-right: 1.25rem;
+  }
+}
+
+/* Mobile navigation slide-in animation */
+@keyframes mobileNavSlideIn {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes mobileNavSlideOut {
+  from {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+}
+
+.mobile-nav-enter {
+  animation: mobileNavSlideIn 0.3s ease-out forwards;
+}
+
+.mobile-nav-exit {
+  animation: mobileNavSlideOut 0.3s ease-in forwards;
+}
+
+/* Mobile backdrop fade */
+@keyframes backdropFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.backdrop-enter {
+  animation: backdropFadeIn 0.2s ease-out forwards;
+}
+
+/* Touch interaction optimizations */
+.touch-manipulation {
+  touch-action: manipulation;
+}
+
+/* Prevent text selection on mobile nav items */
+.mobile-nav-item {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+/* Safe area padding for iPhone notch */
+.safe-area-top {
+  padding-top: env(safe-area-inset-top);
+}
+
+.safe-area-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.safe-area-left {
+  padding-left: env(safe-area-inset-left);
+}
+
+.safe-area-right {
+  padding-right: env(safe-area-inset-right);
+}
+
+/* Mobile-optimized animations - reduce for performance */
+@media (max-width: 640px) {
+  .scroll-reveal,
+  .scroll-reveal-scale,
+  .scroll-reveal-left,
+  .scroll-reveal-right,
+  .card-reveal {
+    transition-duration: 0.4s;
+  }
+
+  .stagger-children > * {
+    transition-duration: 0.3s;
+  }
+
+  /* Reduce stagger delays on mobile */
+  .stagger-children.visible > *:nth-child(1) { transition-delay: 0ms; }
+  .stagger-children.visible > *:nth-child(2) { transition-delay: 50ms; }
+  .stagger-children.visible > *:nth-child(3) { transition-delay: 100ms; }
+  .stagger-children.visible > *:nth-child(4) { transition-delay: 150ms; }
+  .stagger-children.visible > *:nth-child(5) { transition-delay: 200ms; }
+  .stagger-children.visible > *:nth-child(6) { transition-delay: 250ms; }
+  .stagger-children.visible > *:nth-child(7) { transition-delay: 300ms; }
+  .stagger-children.visible > *:nth-child(8) { transition-delay: 350ms; }
+
+  /* Reduce floating animations on mobile for performance */
+  .float-animation,
+  .float-animation-delayed {
+    animation-duration: 6s;
+  }
+
+  /* Disable parallax on mobile */
+  .parallax-wrapper {
+    transform-style: flat;
+    perspective: none;
+  }
+
+  .parallax-slow,
+  .parallax-fast {
+    transition: none;
+  }
+
+  /* Smaller scrollbar on mobile */
+  ::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+}
+
+/* Extra small screens (iPhone SE, etc.) */
+@media (max-width: 374px) {
+  .text-balance {
+    text-wrap: pretty;
+  }
+
+  /* Reduce font scaling on very small screens */
+  html {
+    font-size: 15px;
+  }
+}

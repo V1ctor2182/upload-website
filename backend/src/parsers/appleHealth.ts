@@ -1,6 +1,7 @@
 import AdmZip from 'adm-zip';
 import { XMLParser } from 'fast-xml-parser';
 import pool from '../config/database';
+import { ParseResult } from '../services/fileProcessingService';
 
 /**
  * Parse Apple Health export.zip
@@ -10,7 +11,7 @@ export async function parseAppleHealth(
   userId: string,
   sourceId: string,
   filePath: string
-): Promise<number> {
+): Promise<ParseResult> {
   console.log('Parsing Apple Health export:', filePath);
 
   // Extract ZIP
@@ -42,7 +43,8 @@ export async function parseAppleHealth(
     throw new Error('Invalid Apple Health XML format');
   }
 
-  let recordsProcessed = 0;
+  let inserted = 0;
+  let skipped = 0;
 
   // Parse records
   const records = Array.isArray(xmlDoc.HealthData.Record)
@@ -62,21 +64,21 @@ export async function parseAppleHealth(
 
         // Parse different record types
         if (recordType === 'HKQuantityTypeIdentifierHeartRate') {
-          await insertHeartRate(userId, sourceId, record);
-          recordsProcessed++;
+          const wasInserted = await insertHeartRate(userId, sourceId, record);
+          if (wasInserted) inserted++; else skipped++;
         } else if (recordType === 'HKQuantityTypeIdentifierHeartRateVariabilitySDNN') {
-          await insertHRV(userId, sourceId, record);
-          recordsProcessed++;
+          const wasInserted = await insertHRV(userId, sourceId, record);
+          if (wasInserted) inserted++; else skipped++;
         } else if (recordType === 'HKQuantityTypeIdentifierStepCount') {
-          await insertSteps(userId, sourceId, record);
-          recordsProcessed++;
+          const wasInserted = await insertSteps(userId, sourceId, record);
+          if (wasInserted) inserted++; else skipped++;
         } else if (recordType === 'HKCategoryTypeIdentifierSleepAnalysis') {
-          // Sleep records need aggregation - handled separately
-          recordsProcessed++;
+          // Sleep records need aggregation - handled separately, count as processed
+          inserted++;
         }
       } catch (error) {
         console.error('Error processing record:', error);
-        // Continue processing other records
+        skipped++;
       }
     }
   }
@@ -92,56 +94,68 @@ export async function parseAppleHealth(
     if (!workout) continue;
 
     try {
-      await insertWorkout(userId, sourceId, workout);
-      recordsProcessed++;
+      const wasInserted = await insertWorkout(userId, sourceId, workout);
+      if (wasInserted) inserted++; else skipped++;
     } catch (error) {
       console.error('Error processing workout:', error);
+      skipped++;
     }
   }
 
   // Aggregate sleep sessions (Apple Health stores sleep in fragments)
-  await aggregateSleepSessions(userId, sourceId, records);
+  const sleepResult = await aggregateSleepSessions(userId, sourceId, records);
+  inserted += sleepResult.inserted;
+  skipped += sleepResult.skipped;
 
-  return recordsProcessed;
+  return { inserted, skipped };
 }
 
 /**
  * Insert heart rate record
+ * Returns true if inserted, false if skipped (duplicate)
  */
-async function insertHeartRate(userId: string, sourceId: string, record: any): Promise<void> {
+async function insertHeartRate(userId: string, sourceId: string, record: any): Promise<boolean> {
   const timestamp = new Date(record.startDate);
   const value = parseInt(record.value);
 
   // Check if this is a resting heart rate (usually marked by source or context)
   const isRestingHR = record.sourceName?.includes('Resting') || false;
 
-  await pool.query(
+  const result = await pool.query(
     `INSERT INTO heart_rate (user_id, source_id, timestamp, value, resting_hr)
      VALUES ($1, $2, $3, $4, $5)
-     ON CONFLICT DO NOTHING`,
+     ON CONFLICT DO NOTHING
+     RETURNING id`,
     [userId, sourceId, timestamp, value, isRestingHR]
   );
+
+  return (result.rowCount ?? 0) > 0;
 }
 
 /**
  * Insert HRV record
+ * Returns true if inserted, false if skipped (duplicate)
  */
-async function insertHRV(userId: string, sourceId: string, record: any): Promise<void> {
+async function insertHRV(userId: string, sourceId: string, record: any): Promise<boolean> {
   const timestamp = new Date(record.startDate);
   const sdnn = parseFloat(record.value);
 
-  await pool.query(
+  const result = await pool.query(
     `INSERT INTO hrv (user_id, source_id, timestamp, sdnn, hrv_metric_type)
      VALUES ($1, $2, $3, $4, $5)
-     ON CONFLICT DO NOTHING`,
+     ON CONFLICT DO NOTHING
+     RETURNING id`,
     [userId, sourceId, timestamp, sdnn, 'SDNN']
   );
+
+  return (result.rowCount ?? 0) > 0;
 }
 
 /**
  * Insert steps record
+ * Returns true if inserted, false if skipped (duplicate)
  */
-async function insertSteps(userId: string, sourceId: string, record: any): Promise<void> {
+async function insertSteps(userId: string, sourceId: string, record: any): Promise<boolean> {
   const startDate = new Date(record.startDate);
   const endDate = new Date(record.endDate);
   const count = parseInt(record.value);
@@ -149,34 +163,40 @@ async function insertSteps(userId: string, sourceId: string, record: any): Promi
   // Calculate if this is daily or hourly
   const durationHours = (endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60);
 
+  let result;
   if (durationHours <= 1) {
     // Hourly data
     const hour = startDate.getHours();
     const date = startDate.toISOString().split('T')[0];
 
-    await pool.query(
+    result = await pool.query(
       `INSERT INTO steps (user_id, source_id, date, hour, count)
        VALUES ($1, $2, $3, $4, $5)
-       ON CONFLICT DO NOTHING`,
+       ON CONFLICT DO NOTHING
+       RETURNING id`,
       [userId, sourceId, date, hour, count]
     );
   } else {
     // Daily aggregated data
     const date = startDate.toISOString().split('T')[0];
 
-    await pool.query(
+    result = await pool.query(
       `INSERT INTO steps (user_id, source_id, date, count)
        VALUES ($1, $2, $3, $4)
-       ON CONFLICT DO NOTHING`,
+       ON CONFLICT DO NOTHING
+       RETURNING id`,
       [userId, sourceId, date, count]
     );
   }
+
+  return (result.rowCount ?? 0) > 0;
 }
 
 /**
  * Insert workout record
+ * Returns true if inserted, false if skipped (duplicate)
  */
-async function insertWorkout(userId: string, sourceId: string, workout: any): Promise<void> {
+async function insertWorkout(userId: string, sourceId: string, workout: any): Promise<boolean> {
   const startTime = new Date(workout.startDate);
   const endTime = new Date(workout.endDate);
   const durationMinutes = Math.floor(parseFloat(workout.duration || 0));
@@ -189,13 +209,14 @@ async function insertWorkout(userId: string, sourceId: string, workout: any): Pr
     ? parseFloat(workout.totalDistance) * 1000
     : null;
 
-  await pool.query(
+  const result = await pool.query(
     `INSERT INTO workouts (
       user_id, source_id, start_time, end_time, duration_minutes, type,
       calories_burned, distance_meters
     )
     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-    ON CONFLICT DO NOTHING`,
+    ON CONFLICT DO NOTHING
+    RETURNING id`,
     [
       userId,
       sourceId,
@@ -207,22 +228,28 @@ async function insertWorkout(userId: string, sourceId: string, workout: any): Pr
       distanceMeters,
     ]
   );
+
+  return (result.rowCount ?? 0) > 0;
 }
 
 /**
  * Aggregate sleep sessions from fragmented records
  * Apple Health stores sleep in multiple small records that need to be combined
+ * Returns ParseResult with inserted/skipped counts
  */
 async function aggregateSleepSessions(
   userId: string,
   sourceId: string,
   records: any[]
-): Promise<void> {
+): Promise<ParseResult> {
+  let inserted = 0;
+  let skipped = 0;
+
   const sleepRecords = records.filter(
     (r) => r && r.type === 'HKCategoryTypeIdentifierSleepAnalysis'
   );
 
-  if (sleepRecords.length === 0) return;
+  if (sleepRecords.length === 0) return { inserted, skipped };
 
   // Group by date
   const sleepByDate: Record<string, any[]> = {};
@@ -291,13 +318,14 @@ async function aggregateSleepSessions(
       ? ((totalSleepMinutes / durationMinutes) * 100).toFixed(2)
       : null;
 
-    await pool.query(
+    const result = await pool.query(
       `INSERT INTO sleep_sessions (
         user_id, source_id, start_time, end_time, duration_minutes,
         deep_minutes, light_minutes, rem_minutes, awake_minutes, efficiency_percent
       )
       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-      ON CONFLICT DO NOTHING`,
+      ON CONFLICT DO NOTHING
+      RETURNING id`,
       [
         userId,
         sourceId,
@@ -311,7 +339,15 @@ async function aggregateSleepSessions(
         efficiency,
       ]
     );
+
+    if ((result.rowCount ?? 0) > 0) {
+      inserted++;
+    } else {
+      skipped++;
+    }
   }
+
+  return { inserted, skipped };
 }
 
 /**

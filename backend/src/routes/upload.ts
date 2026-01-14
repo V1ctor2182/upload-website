@@ -5,6 +5,8 @@ import {
   createUploadRecord,
   processUploadedFile,
   getUploadRecord,
+  calculateFileHash,
+  checkDuplicateFile,
 } from '../services/fileProcessingService';
 import pool from '../config/database';
 
@@ -67,14 +69,35 @@ router.post(
     }
 
     try {
-      // Create upload record
+      // Calculate file hash for duplicate detection
+      const fileHash = await calculateFileHash(file.path);
+
+      // Check for duplicate file
+      const duplicateCheck = await checkDuplicateFile(userId, fileHash);
+      if (duplicateCheck.isDuplicate) {
+        return res.status(409).json({
+          success: false,
+          error: {
+            code: 'DUPLICATE_FILE',
+            message: 'This file has already been uploaded',
+          },
+          existingUpload: {
+            id: duplicateCheck.existingUploadId,
+            filename: duplicateCheck.existingFilename,
+            uploadedAt: duplicateCheck.uploadedAt,
+          },
+        });
+      }
+
+      // Create upload record with hash
       const uploadId = await createUploadRecord(
         userId,
         file.originalname,
         file.path,
         file.size,
         file.mimetype,
-        deviceType
+        deviceType,
+        fileHash
       );
 
       // Process file asynchronously (in production, use a job queue like Bull)
@@ -88,6 +111,7 @@ router.post(
           upload_id: uploadId,
           filename: file.originalname,
           file_size: file.size,
+          file_hash: fileHash,
           status: 'processing',
           message: 'File uploaded successfully. Processing in background.',
         },
@@ -114,15 +138,18 @@ router.get('/history', authenticateToken, async (req: AuthRequest, res: Response
   const { limit = '50', offset = '0' } = req.query;
 
   try {
-    // Get uploads with basic stats
+    // Get uploads with basic stats including inserted/skipped breakdown
     const query = `
       SELECT
         ru.id,
         ru.filename,
         ru.file_size,
+        ru.file_hash,
         ds.type as device_type,
         ru.status,
         ru.records_processed,
+        ru.records_inserted,
+        ru.records_skipped,
         ru.created_at,
         ru.processing_completed_at,
         ru.error_message
@@ -205,6 +232,8 @@ router.get('/:uploadId/status', authenticateToken, async (req: AuthRequest, res:
         filename: upload.filename,
         status: upload.status,
         records_processed: upload.records_processed || 0,
+        records_inserted: upload.records_inserted || 0,
+        records_skipped: upload.records_skipped || 0,
         processing_started_at: upload.processing_started_at,
         processing_completed_at: upload.processing_completed_at,
         error_message: upload.error_message,

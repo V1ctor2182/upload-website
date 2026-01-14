@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Button from '@/components/Button';
@@ -8,7 +8,7 @@ import Input from '@/components/Input';
 import Card, { CardBody } from '@/components/Card';
 import { setAuthToken } from '@/lib/auth';
 
-export default function RegisterPage() {
+function RegisterContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [name, setName] = useState('');
@@ -88,28 +88,28 @@ export default function RegisterPage() {
   };
 
   return (
-    <main className="min-h-screen bg-[var(--ivory)] flex items-center justify-center py-12 px-6">
+    <main className="min-h-screen bg-[var(--ivory)] flex items-center justify-center py-8 sm:py-12 px-4 sm:px-6">
       {/* Subtle Background */}
       <div className="fixed inset-0 pointer-events-none gradient-mesh" />
 
       <div className="relative z-10 w-full max-w-md">
         {/* Logo */}
-        <div className="text-center mb-8">
-          <Link href="/" className="inline-flex flex-col items-center gap-3 group">
-            <div className="w-14 h-14 rounded-lg bg-[var(--columbia-blue)] flex items-center justify-center shadow-[var(--shadow-lg)] group-hover:shadow-[var(--shadow-xl)] transition-shadow">
-              <span className="text-white font-display text-2xl">S</span>
+        <div className="text-center mb-6 sm:mb-8">
+          <Link href="/" className="inline-flex flex-col items-center gap-2 sm:gap-3 group">
+            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-lg bg-[var(--columbia-blue)] flex items-center justify-center shadow-[var(--shadow-lg)] group-hover:shadow-[var(--shadow-xl)] transition-shadow">
+              <span className="text-white font-display text-xl sm:text-2xl">S</span>
             </div>
             <div className="flex flex-col items-center">
-              <span className="font-display text-xl text-[var(--ink)]">SEA Lab</span>
+              <span className="font-display text-lg sm:text-xl text-[var(--ink)]">SEA Lab</span>
               <span className="text-xs text-[var(--ink-tertiary)]">Columbia University</span>
             </div>
           </Link>
         </div>
 
         <Card>
-          <CardBody className="p-8">
-            <div className="text-center mb-6">
-              <h1 className="font-display text-2xl text-[var(--ink)] mb-2">Join Our Research</h1>
+          <CardBody className="p-5 sm:p-8">
+            <div className="text-center mb-5 sm:mb-6">
+              <h1 className="font-display text-xl sm:text-2xl text-[var(--ink)] mb-2">Join Our Research</h1>
               <p className="text-[var(--ink-tertiary)] text-sm">Create an account to participate</p>
             </div>
 
@@ -236,7 +236,7 @@ export default function RegisterPage() {
         </Card>
 
         {/* Trust badges */}
-        <div className="mt-6 flex justify-center gap-6 text-[var(--ink-muted)]">
+        <div className="mt-5 sm:mt-6 flex flex-col sm:flex-row justify-center items-center gap-3 sm:gap-6 text-[var(--ink-muted)]">
           <div className="flex items-center gap-1.5 text-xs">
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
@@ -252,5 +252,17 @@ export default function RegisterPage() {
         </div>
       </div>
     </main>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-[var(--ivory)] flex items-center justify-center">
+        <div className="w-10 h-10 rounded-full border-2 border-[var(--columbia-blue)] border-t-transparent animate-spin" />
+      </div>
+    }>
+      <RegisterContent />
+    </Suspense>
   );
 }

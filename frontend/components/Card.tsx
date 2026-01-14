@@ -51,7 +51,7 @@ export function CardHeader({
 }) {
   return (
     <div className={`
-      px-6 py-5
+      px-4 py-4 sm:px-6 sm:py-5
       border-b border-[var(--border-light)]
       ${className}
     `}>
@@ -68,7 +68,7 @@ export function CardBody({
   className?: string
 }) {
   return (
-    <div className={`px-6 py-5 ${className}`}>
+    <div className={`px-4 py-4 sm:px-6 sm:py-5 ${className}`}>
       {children}
     </div>
   );
@@ -83,7 +83,7 @@ export function CardFooter({
 }) {
   return (
     <div className={`
-      px-6 py-4
+      px-4 py-3 sm:px-6 sm:py-4
       border-t border-[var(--border-light)]
       bg-[var(--parchment)]
       rounded-b-lg

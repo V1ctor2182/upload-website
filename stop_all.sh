@@ -23,9 +23,9 @@ if [ -f logs/backend.pid ]; then
     fi
 else
     echo -e "${YELLOW}No backend PID file found, attempting to kill by port...${NC}"
-    BACKEND_PORT_PID=$(lsof -ti:3001)
-    if [ ! -z "$BACKEND_PORT_PID" ]; then
-        kill $BACKEND_PORT_PID
+    BACKEND_PORT_PIDS=$(lsof -ti:3001)
+    if [ ! -z "$BACKEND_PORT_PIDS" ]; then
+        echo "$BACKEND_PORT_PIDS" | xargs kill
         echo -e "${GREEN}Backend stopped${NC}"
     else
         echo -e "${YELLOW}No backend process found on port 3001${NC}"
@@ -48,9 +48,9 @@ if [ -f logs/frontend.pid ]; then
     fi
 else
     echo -e "${YELLOW}No frontend PID file found, attempting to kill by port...${NC}"
-    FRONTEND_PORT_PID=$(lsof -ti:3000)
-    if [ ! -z "$FRONTEND_PORT_PID" ]; then
-        kill $FRONTEND_PORT_PID
+    FRONTEND_PORT_PIDS=$(lsof -ti:3000)
+    if [ ! -z "$FRONTEND_PORT_PIDS" ]; then
+        echo "$FRONTEND_PORT_PIDS" | xargs kill
         echo -e "${GREEN}Frontend stopped${NC}"
     else
         echo -e "${YELLOW}No frontend process found on port 3000${NC}"

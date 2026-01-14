@@ -1,6 +1,7 @@
 import AdmZip from 'adm-zip';
 import { parse } from 'csv-parse/sync';
 import pool from '../config/database';
+import { ParseResult } from '../services/fileProcessingService';
 
 /**
  * Parse Samsung Health export ZIP
@@ -10,13 +11,14 @@ export async function parseSamsungHealth(
   userId: string,
   sourceId: string,
   filePath: string
-): Promise<number> {
+): Promise<ParseResult> {
   console.log('Parsing Samsung Health export:', filePath);
 
   const zip = new AdmZip(filePath);
   const zipEntries = zip.getEntries();
 
-  let recordsProcessed = 0;
+  let inserted = 0;
+  let skipped = 0;
 
   for (const entry of zipEntries) {
     if (!entry.entryName.endsWith('.csv')) continue;
@@ -24,21 +26,30 @@ export async function parseSamsungHealth(
     const csvData = entry.getData().toString('utf8');
 
     try {
+      let result: ParseResult;
       if (entry.entryName.includes('heart_rate')) {
-        recordsProcessed += await parseHeartRateCSV(userId, sourceId, csvData);
+        result = await parseHeartRateCSV(userId, sourceId, csvData);
+        inserted += result.inserted;
+        skipped += result.skipped;
       } else if (entry.entryName.includes('sleep')) {
-        recordsProcessed += await parseSleepCSV(userId, sourceId, csvData);
+        result = await parseSleepCSV(userId, sourceId, csvData);
+        inserted += result.inserted;
+        skipped += result.skipped;
       } else if (entry.entryName.includes('step_count')) {
-        recordsProcessed += await parseStepsCSV(userId, sourceId, csvData);
+        result = await parseStepsCSV(userId, sourceId, csvData);
+        inserted += result.inserted;
+        skipped += result.skipped;
       } else if (entry.entryName.includes('exercise')) {
-        recordsProcessed += await parseExerciseCSV(userId, sourceId, csvData);
+        result = await parseExerciseCSV(userId, sourceId, csvData);
+        inserted += result.inserted;
+        skipped += result.skipped;
       }
     } catch (error) {
       console.error(`Error parsing ${entry.entryName}:`, error);
     }
   }
 
-  return recordsProcessed;
+  return { inserted, skipped };
 }
 
 /**
@@ -48,13 +59,14 @@ async function parseHeartRateCSV(
   userId: string,
   sourceId: string,
   csvData: string
-): Promise<number> {
+): Promise<ParseResult> {
   const records = parse(csvData, {
     columns: true,
     skip_empty_lines: true,
   });
 
-  let count = 0;
+  let inserted = 0;
+  let skipped = 0;
 
   for (const record of records) {
     try {
@@ -63,20 +75,22 @@ async function parseHeartRateCSV(
 
       if (isNaN(value) || value === 0) continue;
 
-      await pool.query(
+      const result = await pool.query(
         `INSERT INTO heart_rate (user_id, source_id, timestamp, value, resting_hr)
          VALUES ($1, $2, $3, $4, $5)
-         ON CONFLICT DO NOTHING`,
+         ON CONFLICT DO NOTHING
+         RETURNING id`,
         [userId, sourceId, timestamp, value, false]
       );
 
-      count++;
+      if ((result.rowCount ?? 0) > 0) inserted++; else skipped++;
     } catch (error) {
       console.error('Error inserting heart rate:', error);
+      skipped++;
     }
   }
 
-  return count;
+  return { inserted, skipped };
 }
 
 /**
@@ -86,13 +100,14 @@ async function parseSleepCSV(
   userId: string,
   sourceId: string,
   csvData: string
-): Promise<number> {
+): Promise<ParseResult> {
   const records = parse(csvData, {
     columns: true,
     skip_empty_lines: true,
   });
 
-  let count = 0;
+  let inserted = 0;
+  let skipped = 0;
 
   for (const record of records) {
     try {
@@ -103,22 +118,24 @@ async function parseSleepCSV(
       const durationMinutes = parseInt(record.sleep_duration || 0) / 60000;
       const efficiency = parseFloat(record.sleep_efficiency || 0);
 
-      await pool.query(
+      const result = await pool.query(
         `INSERT INTO sleep_sessions (
           user_id, source_id, start_time, end_time, duration_minutes, efficiency_percent
         )
         VALUES ($1, $2, $3, $4, $5, $6)
-        ON CONFLICT DO NOTHING`,
+        ON CONFLICT DO NOTHING
+        RETURNING id`,
         [userId, sourceId, startTime, endTime, durationMinutes, efficiency]
       );
 
-      count++;
+      if ((result.rowCount ?? 0) > 0) inserted++; else skipped++;
     } catch (error) {
       console.error('Error inserting sleep:', error);
+      skipped++;
     }
   }
 
-  return count;
+  return { inserted, skipped };
 }
 
 /**
@@ -128,13 +145,14 @@ async function parseStepsCSV(
   userId: string,
   sourceId: string,
   csvData: string
-): Promise<number> {
+): Promise<ParseResult> {
   const records = parse(csvData, {
     columns: true,
     skip_empty_lines: true,
   });
 
-  let count = 0;
+  let inserted = 0;
+  let skipped = 0;
 
   for (const record of records) {
     try {
@@ -148,29 +166,33 @@ async function parseStepsCSV(
       const endTime = new Date(record.end_time);
       const durationHours = (endTime.getTime() - startTime.getTime()) / (1000 * 60 * 60);
 
+      let result;
       if (durationHours <= 1) {
-        await pool.query(
+        result = await pool.query(
           `INSERT INTO steps (user_id, source_id, date, hour, count)
            VALUES ($1, $2, $3, $4, $5)
-           ON CONFLICT DO NOTHING`,
+           ON CONFLICT DO NOTHING
+           RETURNING id`,
           [userId, sourceId, date, startTime.getHours(), steps]
         );
       } else {
-        await pool.query(
+        result = await pool.query(
           `INSERT INTO steps (user_id, source_id, date, count)
            VALUES ($1, $2, $3, $4)
-           ON CONFLICT DO NOTHING`,
+           ON CONFLICT DO NOTHING
+           RETURNING id`,
           [userId, sourceId, date, steps]
         );
       }
 
-      count++;
+      if ((result.rowCount ?? 0) > 0) inserted++; else skipped++;
     } catch (error) {
       console.error('Error inserting steps:', error);
+      skipped++;
     }
   }
 
-  return count;
+  return { inserted, skipped };
 }
 
 /**
@@ -180,13 +202,14 @@ async function parseExerciseCSV(
   userId: string,
   sourceId: string,
   csvData: string
-): Promise<number> {
+): Promise<ParseResult> {
   const records = parse(csvData, {
     columns: true,
     skip_empty_lines: true,
   });
 
-  let count = 0;
+  let inserted = 0;
+  let skipped = 0;
 
   for (const record of records) {
     try {
@@ -200,13 +223,14 @@ async function parseExerciseCSV(
       const caloriesBurned = parseInt(record.calorie || 0) || null;
       const distanceMeters = parseFloat(record.distance || 0) || null;
 
-      await pool.query(
+      const result = await pool.query(
         `INSERT INTO workouts (
           user_id, source_id, start_time, end_time, duration_minutes, type,
           calories_burned, distance_meters
         )
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-        ON CONFLICT DO NOTHING`,
+        ON CONFLICT DO NOTHING
+        RETURNING id`,
         [
           userId,
           sourceId,
@@ -219,11 +243,12 @@ async function parseExerciseCSV(
         ]
       );
 
-      count++;
+      if ((result.rowCount ?? 0) > 0) inserted++; else skipped++;
     } catch (error) {
       console.error('Error inserting exercise:', error);
+      skipped++;
     }
   }
 
-  return count;
+  return { inserted, skipped };
 }

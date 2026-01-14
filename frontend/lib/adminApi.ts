@@ -150,6 +150,25 @@ export async function disableDataSource(
   });
 }
 
+export async function verifyDataSource(
+  dataSourceId: string
+): Promise<ApiResponse<{
+  data_source_id: string;
+  provider: string;
+  verification: {
+    status: 'valid' | 'expired' | 'error';
+    message: string;
+    token_expires_at?: string;
+    previous_status: string;
+    new_status: string;
+  };
+  verified_at: string;
+}>> {
+  return fetchApi(`/api/v1/admin/data-sources/${dataSourceId}/verify`, {
+    method: 'POST',
+  });
+}
+
 // ============================================================
 // Sync Runs API
 // ============================================================

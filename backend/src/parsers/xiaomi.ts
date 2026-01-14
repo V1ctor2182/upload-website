@@ -1,5 +1,6 @@
 import fs from 'fs';
 import pool from '../config/database';
+import { ParseResult } from '../services/fileProcessingService';
 
 /**
  * Parse Xiaomi Mi Fitness export (JSON format)
@@ -8,13 +9,14 @@ export async function parseXiaomiMiFitness(
   userId: string,
   sourceId: string,
   filePath: string
-): Promise<number> {
+): Promise<ParseResult> {
   console.log('Parsing Xiaomi Mi Fitness export:', filePath);
 
   const fileContent = fs.readFileSync(filePath, 'utf8');
   const data = JSON.parse(fileContent);
 
-  let recordsProcessed = 0;
+  let inserted = 0;
+  let skipped = 0;
 
   // Parse steps
   if (data.data?.steps) {
@@ -25,16 +27,18 @@ export async function parseXiaomiMiFitness(
 
         if (count === 0) continue;
 
-        await pool.query(
+        const result = await pool.query(
           `INSERT INTO steps (user_id, source_id, date, count)
            VALUES ($1, $2, $3, $4)
-           ON CONFLICT DO NOTHING`,
+           ON CONFLICT DO NOTHING
+           RETURNING id`,
           [userId, sourceId, date, count]
         );
 
-        recordsProcessed++;
+        if ((result.rowCount ?? 0) > 0) inserted++; else skipped++;
       } catch (error) {
         console.error('Error inserting steps:', error);
+        skipped++;
       }
     }
   }
@@ -49,16 +53,18 @@ export async function parseXiaomiMiFitness(
 
         if (value === 0) continue;
 
-        await pool.query(
+        const result = await pool.query(
           `INSERT INTO heart_rate (user_id, source_id, timestamp, value, resting_hr)
            VALUES ($1, $2, $3, $4, $5)
-           ON CONFLICT DO NOTHING`,
+           ON CONFLICT DO NOTHING
+           RETURNING id`,
           [userId, sourceId, timestamp, value, false]
         );
 
-        recordsProcessed++;
+        if ((result.rowCount ?? 0) > 0) inserted++; else skipped++;
       } catch (error) {
         console.error('Error inserting heart rate:', error);
+        skipped++;
       }
     }
   }
@@ -81,13 +87,14 @@ export async function parseXiaomiMiFitness(
         const totalSleep = deepMinutes + lightMinutes + remMinutes;
         const efficiency = totalSleep > 0 ? (totalSleep / durationMinutes) * 100 : null;
 
-        await pool.query(
+        const result = await pool.query(
           `INSERT INTO sleep_sessions (
             user_id, source_id, start_time, end_time, duration_minutes,
             deep_minutes, light_minutes, rem_minutes, awake_minutes, efficiency_percent, sleep_score
           )
           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-          ON CONFLICT DO NOTHING`,
+          ON CONFLICT DO NOTHING
+          RETURNING id`,
           [
             userId,
             sourceId,
@@ -103,12 +110,13 @@ export async function parseXiaomiMiFitness(
           ]
         );
 
-        recordsProcessed++;
+        if ((result.rowCount ?? 0) > 0) inserted++; else skipped++;
       } catch (error) {
         console.error('Error inserting sleep:', error);
+        skipped++;
       }
     }
   }
 
-  return recordsProcessed;
+  return { inserted, skipped };
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { getDataSources } from '@/lib/adminApi';
+import { getDataSources, verifyDataSource } from '@/lib/adminApi';
 import type { DataSource, DataSourceFilters } from '@/types/admin';
 import {
   LoadingState,
@@ -15,6 +15,7 @@ export default function AdminDataSourcesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [total, setTotal] = useState(0);
+  const [verifyingId, setVerifyingId] = useState<string | null>(null);
 
   // Filters
   const [providerFilter, setProviderFilter] = useState('');
@@ -48,6 +49,34 @@ export default function AdminDataSourcesPage() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleVerify = async (sourceId: string) => {
+    try {
+      setVerifyingId(sourceId);
+      const response = await verifyDataSource(sourceId);
+
+      if (!response.success) {
+        throw new Error(response.error?.message || 'Verification failed');
+      }
+
+      // Refresh the data sources list to show updated status
+      await fetchDataSources();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to verify data source');
+    } finally {
+      setVerifyingId(null);
+    }
+  };
+
+  const formatVerificationTime = (verifiedAt: string | null, hoursSince?: number) => {
+    if (!verifiedAt) return 'Never verified';
+    if (hoursSince !== undefined && hoursSince !== null) {
+      if (hoursSince < 1) return 'Verified < 1h ago';
+      if (hoursSince < 24) return `Verified ${Math.floor(hoursSince)}h ago`;
+      return `Verified ${Math.floor(hoursSince / 24)}d ago`;
+    }
+    return new Date(verifiedAt).toLocaleString();
   };
 
   return (
@@ -117,16 +146,16 @@ export default function AdminDataSourcesPage() {
                   User
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Device
+                  Status
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Status
+                  Verified
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Last Sync
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Created
+                  Actions
                 </th>
               </tr>
             </thead>
@@ -139,11 +168,19 @@ export default function AdminDataSourcesPage() {
                   <td className="px-6 py-4 text-sm text-gray-600">
                     {source.user_email || source.user_id}
                   </td>
-                  <td className="px-6 py-4 text-sm text-gray-600">
-                    {source.device_name}
-                  </td>
                   <td className="px-6 py-4">
                     <StatusBadge status={source.connection_status} />
+                  </td>
+                  <td className="px-6 py-4 text-sm text-gray-500">
+                    <span className={
+                      !source.status_verified_at
+                        ? 'text-yellow-600'
+                        : source.hours_since_verification && source.hours_since_verification > 24
+                        ? 'text-orange-600'
+                        : 'text-green-600'
+                    }>
+                      {formatVerificationTime(source.status_verified_at, source.hours_since_verification)}
+                    </span>
                   </td>
                   <td className="px-6 py-4 text-sm text-gray-500">
                     {source.last_sync_at
@@ -155,8 +192,20 @@ export default function AdminDataSourcesPage() {
                       </div>
                     )}
                   </td>
-                  <td className="px-6 py-4 text-sm text-gray-500">
-                    {new Date(source.created_at).toLocaleDateString()}
+                  <td className="px-6 py-4 text-sm">
+                    {source.connection_method === 'oauth' && (
+                      <button
+                        onClick={() => handleVerify(source.id)}
+                        disabled={verifyingId === source.id}
+                        className={`px-3 py-1 rounded text-sm font-medium transition-colors ${
+                          verifyingId === source.id
+                            ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                            : 'bg-blue-100 text-blue-700 hover:bg-blue-200'
+                        }`}
+                      >
+                        {verifyingId === source.id ? 'Verifying...' : 'Verify'}
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}

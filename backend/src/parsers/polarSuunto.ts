@@ -2,6 +2,7 @@ import fs from 'fs';
 import { parse } from 'csv-parse/sync';
 import { XMLParser } from 'fast-xml-parser';
 import pool from '../config/database';
+import { ParseResult } from '../services/fileProcessingService';
 
 /**
  * Parse Polar/Suunto files (TCX or CSV format)
@@ -10,7 +11,7 @@ export async function parsePolarSuunto(
   userId: string,
   sourceId: string,
   filePath: string
-): Promise<number> {
+): Promise<ParseResult> {
   const ext = filePath.toLowerCase().split('.').pop();
 
   if (ext === 'tcx') {
@@ -25,7 +26,7 @@ export async function parsePolarSuunto(
 /**
  * Parse TCX (Training Center XML) file
  */
-async function parseTCX(userId: string, sourceId: string, filePath: string): Promise<number> {
+async function parseTCX(userId: string, sourceId: string, filePath: string): Promise<ParseResult> {
   console.log('Parsing TCX file:', filePath);
 
   const xmlData = fs.readFileSync(filePath, 'utf8');
@@ -44,7 +45,8 @@ async function parseTCX(userId: string, sourceId: string, filePath: string): Pro
   const activities = xmlDoc.TrainingCenterDatabase.Activities?.Activity || [];
   const activityArray = Array.isArray(activities) ? activities : [activities];
 
-  let recordsProcessed = 0;
+  let inserted = 0;
+  let skipped = 0;
 
   for (const activity of activityArray) {
     if (!activity) continue;
@@ -66,13 +68,14 @@ async function parseTCX(userId: string, sourceId: string, filePath: string): Pro
       const endTime = new Date(startTime.getTime() + durationSeconds * 1000);
       const type = activity.Sport?.toLowerCase() || 'other';
 
-      await pool.query(
+      const result = await pool.query(
         `INSERT INTO workouts (
           user_id, source_id, start_time, end_time, duration_minutes, type,
           calories_burned, distance_meters, avg_heart_rate, max_heart_rate
         )
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-        ON CONFLICT DO NOTHING`,
+        ON CONFLICT DO NOTHING
+        RETURNING id`,
         [
           userId,
           sourceId,
@@ -87,7 +90,7 @@ async function parseTCX(userId: string, sourceId: string, filePath: string): Pro
         ]
       );
 
-      recordsProcessed++;
+      if ((result.rowCount ?? 0) > 0) inserted++; else skipped++;
 
       // Parse trackpoint heart rate data
       const track = lap.Track;
@@ -101,29 +104,31 @@ async function parseTCX(userId: string, sourceId: string, filePath: string): Pro
             const timestamp = new Date(point.Time);
             const hr = parseInt(point.HeartRateBpm.Value);
 
-            await pool.query(
+            const hrResult = await pool.query(
               `INSERT INTO heart_rate (user_id, source_id, timestamp, value, resting_hr)
                VALUES ($1, $2, $3, $4, $5)
-               ON CONFLICT DO NOTHING`,
+               ON CONFLICT DO NOTHING
+               RETURNING id`,
               [userId, sourceId, timestamp, hr, false]
             );
 
-            recordsProcessed++;
+            if ((hrResult.rowCount ?? 0) > 0) inserted++; else skipped++;
           }
         }
       }
     } catch (error) {
       console.error('Error parsing TCX activity:', error);
+      skipped++;
     }
   }
 
-  return recordsProcessed;
+  return { inserted, skipped };
 }
 
 /**
  * Parse CSV file (for summary data)
  */
-async function parseCSV(userId: string, sourceId: string, filePath: string): Promise<number> {
+async function parseCSV(userId: string, sourceId: string, filePath: string): Promise<ParseResult> {
   console.log('Parsing CSV file:', filePath);
 
   const csvData = fs.readFileSync(filePath, 'utf8');
@@ -132,7 +137,8 @@ async function parseCSV(userId: string, sourceId: string, filePath: string): Pro
     skip_empty_lines: true,
   });
 
-  let count = 0;
+  let inserted = 0;
+  let skipped = 0;
 
   for (const record of records) {
     try {
@@ -152,13 +158,14 @@ async function parseCSV(userId: string, sourceId: string, filePath: string): Pro
 
         const endTime = new Date(date.getTime() + durationMinutes * 60 * 1000);
 
-        await pool.query(
+        const result = await pool.query(
           `INSERT INTO workouts (
             user_id, source_id, start_time, end_time, duration_minutes, type,
             calories_burned, distance_meters, avg_heart_rate, max_heart_rate
           )
           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-          ON CONFLICT DO NOTHING`,
+          ON CONFLICT DO NOTHING
+          RETURNING id`,
           [
             userId,
             sourceId,
@@ -173,12 +180,13 @@ async function parseCSV(userId: string, sourceId: string, filePath: string): Pro
           ]
         );
 
-        count++;
+        if ((result.rowCount ?? 0) > 0) inserted++; else skipped++;
       }
     } catch (error) {
       console.error('Error parsing CSV record:', error);
+      skipped++;
     }
   }
 
-  return count;
+  return { inserted, skipped };
 }

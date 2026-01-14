@@ -1,11 +1,9 @@
-import cron, { ScheduledTask } from 'node-cron';
 import pool from '../config/database';
 import { fitbitProvider } from '../providers/fitbit';
 import { ouraProvider } from '../providers/oura';
 import { whoopProvider } from '../providers/whoop';
 import { googleFitProvider } from '../providers/googlefit';
 import { ensureFreshToken } from '../services/tokenRefreshService';
-import { getSetting } from '../services/settingsService';
 
 /**
  * Map of provider types to their implementation instances
@@ -16,11 +14,6 @@ const providers: Record<string, any> = {
   whoop: whoopProvider,
   googlefit: googleFitProvider,
 };
-
-/**
- * Current cron task instance (for dynamic updates)
- */
-let currentCronTask: ScheduledTask | null = null;
 
 /**
  * Sync data for a single data source
@@ -202,57 +195,30 @@ export async function syncUserDataSource(
 
 /**
  * Initialize scheduled sync jobs
+ *
+ * NOTE: Scheduled syncs are disabled. Syncs only happen on:
+ * 1. Initial OAuth connection (oauth_callback trigger)
+ * 2. Manual admin triggers
+ *
+ * To re-enable scheduled syncs, restore the cron.schedule() calls that were removed.
  */
 export async function initializeSyncScheduler(): Promise<void> {
   console.log('[Sync] Initializing data sync scheduler...');
-
-  try {
-    // Read sync frequency from settings
-    const frequencySetting = await getSetting('sync.frequency');
-    const cronExpression = frequencySetting?.value?.cron || '0 */6 * * *';
-    const intervalHours = frequencySetting?.value?.interval_hours || 6;
-
-    // Schedule sync with configured frequency
-    currentCronTask = cron.schedule(cronExpression, async () => {
-      await syncAllDataSources();
-    });
-
-    console.log(`[Sync] ✓ Scheduler initialized - syncing every ${intervalHours} hours (cron: ${cronExpression})`);
-  } catch (error) {
-    console.error('[Sync] Failed to initialize scheduler from settings, using default:', error);
-
-    // Fallback to default schedule
-    currentCronTask = cron.schedule('0 */6 * * *', async () => {
-      await syncAllDataSources();
-    });
-
-    console.log('[Sync] ✓ Scheduler initialized with default - syncing every 6 hours');
-  }
-
-  // Optional: Run an initial sync on startup (disabled by default)
-  // Uncomment the following line if you want to sync immediately when the server starts
-  // syncAllDataSources().catch(console.error);
+  console.log('[Sync] ⚠ Scheduled syncs are DISABLED - only initial fetch and manual syncs are active');
+  console.log('[Sync] ✓ Scheduler initialized (scheduled syncs disabled, initial fetch only)');
 }
 
 /**
  * Update the sync schedule dynamically
  * @param cronExpression - New cron expression
+ *
+ * NOTE: This is a no-op since scheduled syncs are disabled.
+ * Settings are still saved but no cron job is created.
  */
 export async function updateSyncSchedule(cronExpression: string): Promise<void> {
-  console.log(`[Sync] Updating sync schedule to: ${cronExpression}`);
-
-  // Stop current cron task if exists
-  if (currentCronTask) {
-    currentCronTask.stop();
-    console.log('[Sync] Stopped existing cron task');
-  }
-
-  // Start new cron task with updated schedule
-  currentCronTask = cron.schedule(cronExpression, async () => {
-    await syncAllDataSources();
-  });
-
-  console.log('[Sync] ✓ Sync schedule updated successfully');
+  console.log(`[Sync] updateSyncSchedule called with: ${cronExpression}`);
+  console.log('[Sync] ⚠ Scheduled syncs are disabled - no cron job will be created');
+  console.log('[Sync] Settings saved but sync will only occur on initial OAuth connection or manual trigger');
 }
 
 /**

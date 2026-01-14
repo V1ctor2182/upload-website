@@ -1,6 +1,7 @@
 import FitParser from 'fit-file-parser';
 import fs from 'fs';
 import pool from '../config/database';
+import { ParseResult } from '../services/fileProcessingService';
 
 /**
  * Parse Garmin .FIT file
@@ -10,7 +11,7 @@ export async function parseGarminFIT(
   userId: string,
   sourceId: string,
   filePath: string
-): Promise<number> {
+): Promise<ParseResult> {
   console.log('Parsing Garmin FIT file:', filePath);
 
   const fitParser = new FitParser({
@@ -33,13 +34,14 @@ export async function parseGarminFIT(
       }
 
       try {
-        let recordsProcessed = 0;
+        let inserted = 0;
+        let skipped = 0;
 
         // Parse session data (workout summary)
         if (data.sessions && data.sessions.length > 0) {
           for (const session of data.sessions) {
-            await insertWorkoutSession(userId, sourceId, session);
-            recordsProcessed++;
+            const wasInserted = await insertWorkoutSession(userId, sourceId, session);
+            if (wasInserted) inserted++; else skipped++;
           }
         }
 
@@ -47,13 +49,13 @@ export async function parseGarminFIT(
         if (data.records && data.records.length > 0) {
           for (const record of data.records) {
             if (record.heart_rate) {
-              await insertHeartRateFromRecord(userId, sourceId, record);
-              recordsProcessed++;
+              const wasInserted = await insertHeartRateFromRecord(userId, sourceId, record);
+              if (wasInserted) inserted++; else skipped++;
             }
           }
         }
 
-        resolve(recordsProcessed);
+        resolve({ inserted, skipped });
       } catch (err: any) {
         reject(err);
       }
@@ -63,12 +65,13 @@ export async function parseGarminFIT(
 
 /**
  * Insert workout session from FIT data
+ * Returns true if inserted, false if skipped (duplicate)
  */
 async function insertWorkoutSession(
   userId: string,
   sourceId: string,
   session: any
-): Promise<void> {
+): Promise<boolean> {
   const startTime = new Date(session.start_time);
   const endTime = new Date(
     startTime.getTime() + (session.total_timer_time || 0) * 1000
@@ -84,13 +87,14 @@ async function insertWorkoutSession(
   const maxHeartRate = session.max_heart_rate || null;
   const elevationGain = session.total_ascent || null;
 
-  await pool.query(
+  const result = await pool.query(
     `INSERT INTO workouts (
       user_id, source_id, start_time, end_time, duration_minutes, type,
       calories_burned, distance_meters, avg_heart_rate, max_heart_rate, elevation_gain
     )
     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-    ON CONFLICT DO NOTHING`,
+    ON CONFLICT DO NOTHING
+    RETURNING id`,
     [
       userId,
       sourceId,
@@ -105,27 +109,33 @@ async function insertWorkoutSession(
       elevationGain,
     ]
   );
+
+  return (result.rowCount ?? 0) > 0;
 }
 
 /**
  * Insert heart rate from record data
+ * Returns true if inserted, false if skipped (duplicate)
  */
 async function insertHeartRateFromRecord(
   userId: string,
   sourceId: string,
   record: any
-): Promise<void> {
-  if (!record.timestamp || !record.heart_rate) return;
+): Promise<boolean> {
+  if (!record.timestamp || !record.heart_rate) return false;
 
   const timestamp = new Date(record.timestamp);
   const value = record.heart_rate;
 
-  await pool.query(
+  const result = await pool.query(
     `INSERT INTO heart_rate (user_id, source_id, timestamp, value, resting_hr)
      VALUES ($1, $2, $3, $4, $5)
-     ON CONFLICT DO NOTHING`,
+     ON CONFLICT DO NOTHING
+     RETURNING id`,
     [userId, sourceId, timestamp, value, false]
   );
+
+  return (result.rowCount ?? 0) > 0;
 }
 
 /**
