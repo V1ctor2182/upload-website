@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { getDataSources, verifyDataSource } from '@/lib/adminApi';
-import type { DataSource, DataSourceFilters } from '@/types/admin';
+import type { DataSource, DataSourceFilters, ConnectionStatus } from '@/types/admin';
 import {
   LoadingState,
   ErrorState,
@@ -22,18 +22,14 @@ export default function AdminDataSourcesPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [staleFilter, setStaleFilter] = useState(false);
 
-  useEffect(() => {
-    fetchDataSources();
-  }, [providerFilter, statusFilter, staleFilter]);
-
-  const fetchDataSources = async () => {
+  const fetchDataSources = useCallback(async () => {
     try {
       setLoading(true);
       setError('');
 
       const filters: DataSourceFilters = {};
       if (providerFilter) filters.provider = providerFilter;
-      if (statusFilter) filters.status = statusFilter as any;
+      if (statusFilter) filters.status = statusFilter as ConnectionStatus;
       if (staleFilter) filters.stale = true;
 
       const response = await getDataSources(filters);
@@ -49,7 +45,11 @@ export default function AdminDataSourcesPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [providerFilter, statusFilter, staleFilter]);
+
+  useEffect(() => {
+    fetchDataSources();
+  }, [fetchDataSources]);
 
   const handleVerify = async (sourceId: string) => {
     try {

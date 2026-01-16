@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { getErrorGroups, acknowledgeError } from '@/lib/adminApi';
-import type { ErrorGroup, ErrorGroupFilters } from '@/types/admin';
+import type { ErrorGroup, ErrorGroupFilters, ErrorStatus } from '@/types/admin';
 import {
   LoadingState,
   ErrorState,
@@ -21,18 +21,14 @@ export default function AdminErrorsPage() {
   const [providerFilter, setProviderFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('active'); // Default to active errors
 
-  useEffect(() => {
-    fetchErrorGroups();
-  }, [providerFilter, statusFilter]);
-
-  const fetchErrorGroups = async () => {
+  const fetchErrorGroups = useCallback(async () => {
     try {
       setLoading(true);
       setError('');
 
       const filters: ErrorGroupFilters = {};
       if (providerFilter) filters.provider = providerFilter;
-      if (statusFilter) filters.status = statusFilter as any;
+      if (statusFilter) filters.status = statusFilter as ErrorStatus;
 
       const response = await getErrorGroups(filters);
 
@@ -47,7 +43,11 @@ export default function AdminErrorsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [providerFilter, statusFilter]);
+
+  useEffect(() => {
+    fetchErrorGroups();
+  }, [fetchErrorGroups]);
 
   const handleAcknowledge = async (errorGroupId: string) => {
     if (!confirm('Mark this error group as acknowledged?')) {

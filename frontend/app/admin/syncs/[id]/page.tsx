@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useParams } from 'next/navigation';
 import { getSyncRunDetail } from '@/lib/adminApi';
 import type { SyncRunDetail } from '@/types/admin';
@@ -20,11 +20,7 @@ export default function AdminSyncRunDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    fetchSyncRunDetail();
-  }, [syncRunId]);
-
-  const fetchSyncRunDetail = async () => {
+  const fetchSyncRunDetail = useCallback(async () => {
     try {
       setLoading(true);
       setError('');
@@ -45,7 +41,11 @@ export default function AdminSyncRunDetailPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [syncRunId]);
+
+  useEffect(() => {
+    fetchSyncRunDetail();
+  }, [fetchSyncRunDetail]);
 
   if (loading) {
     return <LoadingState message="Loading sync run details..." />;

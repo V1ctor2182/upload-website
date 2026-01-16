@@ -4,8 +4,14 @@ import { useEffect, useState } from 'react';
 import { getSyncSettings, updateSyncSettings } from '@/lib/adminApi';
 import { LoadingState, ErrorState } from '@/components/admin';
 
+interface SyncSettings {
+  interval_hours: number;
+  cron: string;
+  enabled: boolean;
+}
+
 export default function AdminSettingsPage() {
-  const [settings, setSettings] = useState<any>(null);
+  const [settings, setSettings] = useState<SyncSettings | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');

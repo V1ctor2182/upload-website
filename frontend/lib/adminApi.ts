@@ -82,10 +82,10 @@ async function fetchApi<T>(
 /**
  * Build query string from object
  */
-function buildQueryString(params: Record<string, any>): string {
+function buildQueryString(params: Record<string, string | number | boolean | undefined | null>): string {
   const filtered = Object.entries(params)
-    .filter(([_, value]) => value !== undefined && value !== null && value !== '')
-    .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`);
+    .filter(([, value]) => value !== undefined && value !== null && value !== '')
+    .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`);
 
   return filtered.length > 0 ? `?${filtered.join('&')}` : '';
 }
@@ -116,7 +116,7 @@ export async function getUserDetail(userId: string): Promise<ApiResponse<UserDet
 export async function triggerUserSync(
   userId: string,
   provider: string
-): Promise<ApiResponse<{ message: string; sync_runs: any[] }>> {
+): Promise<ApiResponse<{ message: string; sync_runs: SyncRun[] }>> {
   return fetchApi(`/api/v1/admin/users/${userId}/sync`, {
     method: 'POST',
     body: JSON.stringify({ provider }),

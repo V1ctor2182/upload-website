@@ -3,7 +3,7 @@ import { requireAdmin, requireAdminWrite, AdminRequest } from '../middleware/adm
 import pool from '../config/database';
 import { logAdminAction } from '../utils/auditLog';
 import { syncUserDataSource, updateSyncSchedule } from '../jobs/syncScheduler';
-import { getSettings, getSetting, updateSetting } from '../services/settingsService';
+import { getSettings, updateSetting } from '../services/settingsService';
 
 const router = express.Router();
 

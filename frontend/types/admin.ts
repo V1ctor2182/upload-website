@@ -123,7 +123,7 @@ export interface SyncRun {
   records_failed: number;
   error_code: string | null;
   error_message: string | null;
-  error_details?: Record<string, any>;
+  error_details?: Record<string, unknown>;
   created_at: string;
 }
 
@@ -140,7 +140,7 @@ export interface SyncRunItem {
   records_updated: number;
   records_skipped: number;
   error_message: string | null;
-  error_details?: Record<string, any>;
+  error_details?: Record<string, unknown>;
   created_at: string;
 }
 
@@ -168,7 +168,7 @@ export interface ErrorGroup {
   acknowledged_by_admin_id: string | null;
   acknowledged_at: string | null;
   sample_error_message: string | null;
-  sample_error_details?: Record<string, any>;
+  sample_error_details?: Record<string, unknown>;
   created_at: string;
   updated_at: string;
 }
@@ -202,7 +202,7 @@ export interface AuditLog {
   action: AuditAction;
   target_type: AuditTargetType | null;
   target_id: string | null;
-  payload: Record<string, any> | null;
+  payload: Record<string, unknown> | null;
   ip_address: string | null;
   user_agent: string | null;
   created_at: string;

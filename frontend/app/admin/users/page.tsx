@@ -1,15 +1,14 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { getUsers } from '@/lib/adminApi';
-import type { AdminUser, UserFilters } from '@/types/admin';
+import type { AdminUser, UserFilters, UserStatus } from '@/types/admin';
 import Link from 'next/link';
 import { useDebounce } from '@/hooks/useDebounce';
 import {
   LoadingState,
   ErrorState,
   EmptyState,
-  StatusBadge,
   Pagination,
 } from '@/components/admin';
 
@@ -29,11 +28,7 @@ export default function AdminUsersPage() {
   const [limit] = useState(50);
   const [offset, setOffset] = useState(0);
 
-  useEffect(() => {
-    fetchUsers();
-  }, [debouncedSearch, providerFilter, statusFilter, offset]);
-
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
     try {
       setLoading(true);
       setError('');
@@ -44,7 +39,7 @@ export default function AdminUsersPage() {
       };
       if (debouncedSearch) filters.search = debouncedSearch;
       if (providerFilter) filters.provider = providerFilter;
-      if (statusFilter) filters.status = statusFilter as any;
+      if (statusFilter) filters.status = statusFilter as UserStatus;
 
       const response = await getUsers(filters);
 
@@ -59,7 +54,11 @@ export default function AdminUsersPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [debouncedSearch, providerFilter, statusFilter, offset, limit]);
+
+  useEffect(() => {
+    fetchUsers();
+  }, [fetchUsers]);
 
   const handlePageChange = (newOffset: number) => {
     setOffset(newOffset);

@@ -43,7 +43,7 @@ export async function requireAdmin(
     let decoded: { userId: string; email: string };
     try {
       decoded = jwt.verify(token, JWT_SECRET) as { userId: string; email: string };
-    } catch (err) {
+    } catch {
       res.status(401).json({
         success: false,
         error: {

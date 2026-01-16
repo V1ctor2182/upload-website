@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { getUserDetail, triggerUserSync, exportUserData, deleteUser } from '@/lib/adminApi';
 import type { UserDetail, DataSource, SyncRun } from '@/types/admin';
@@ -27,11 +27,7 @@ export default function AdminUserDetailPage() {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  useEffect(() => {
-    fetchUserDetail();
-  }, [userId]);
-
-  const fetchUserDetail = async () => {
+  const fetchUserDetail = useCallback(async () => {
     try {
       setLoading(true);
       setError('');
@@ -48,7 +44,11 @@ export default function AdminUserDetailPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [userId]);
+
+  useEffect(() => {
+    fetchUserDetail();
+  }, [fetchUserDetail]);
 
   const handleTriggerSync = async (provider: string) => {
     const providerDisplay = provider === 'all' ? 'all providers' : provider;

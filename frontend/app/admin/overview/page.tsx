@@ -10,9 +10,22 @@ import {
   EmptyState,
 } from '@/components/admin';
 
+interface TableSize {
+  tablename: string;
+  size: string;
+}
+
+interface DbStats {
+  database_size: string;
+  total_tables: number;
+  total_indexes: number;
+  active_connections: number;
+  table_sizes?: TableSize[];
+}
+
 export default function AdminOverviewPage() {
   const [data, setData] = useState<OverviewData | null>(null);
-  const [dbStats, setDbStats] = useState<any>(null);
+  const [dbStats, setDbStats] = useState<DbStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [autoRefresh, setAutoRefresh] = useState(false);
@@ -296,7 +309,7 @@ export default function AdminOverviewPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
-                    {dbStats.table_sizes.slice(0, 10).map((table: any) => (
+                    {dbStats.table_sizes.slice(0, 10).map((table) => (
                       <tr key={table.tablename} className="hover:bg-gray-50">
                         <td className="py-2 px-3 text-gray-900">{table.tablename}</td>
                         <td className="py-2 px-3 text-right text-gray-600">{table.size}</td>

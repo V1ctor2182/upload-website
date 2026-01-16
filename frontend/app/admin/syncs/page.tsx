@@ -1,9 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { getSyncRuns } from '@/lib/adminApi';
-import type { SyncRun, SyncRunFilters } from '@/types/admin';
-import Link from 'next/link';
+import type { SyncRun, SyncRunFilters, SyncStatus, TriggerType } from '@/types/admin';
 import {
   LoadingState,
   ErrorState,
@@ -22,19 +21,15 @@ export default function AdminSyncRunsPage() {
   const [providerFilter, setProviderFilter] = useState('');
   const [triggerTypeFilter, setTriggerTypeFilter] = useState('');
 
-  useEffect(() => {
-    fetchSyncRuns();
-  }, [statusFilter, providerFilter, triggerTypeFilter]);
-
-  const fetchSyncRuns = async () => {
+  const fetchSyncRuns = useCallback(async () => {
     try {
       setLoading(true);
       setError('');
 
       const filters: SyncRunFilters = {};
-      if (statusFilter) filters.status = statusFilter as any;
+      if (statusFilter) filters.status = statusFilter as SyncStatus;
       if (providerFilter) filters.provider = providerFilter;
-      if (triggerTypeFilter) filters.trigger_type = triggerTypeFilter as any;
+      if (triggerTypeFilter) filters.trigger_type = triggerTypeFilter as TriggerType;
 
       const response = await getSyncRuns(filters);
 
@@ -49,7 +44,11 @@ export default function AdminSyncRunsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [statusFilter, providerFilter, triggerTypeFilter]);
+
+  useEffect(() => {
+    fetchSyncRuns();
+  }, [fetchSyncRuns]);
 
   return (
     <div className="space-y-6">
