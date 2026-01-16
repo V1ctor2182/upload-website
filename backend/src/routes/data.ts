@@ -122,24 +122,25 @@ router.get('/steps', authenticateToken, async (req: AuthRequest, res: Response) 
 
   try {
     let query = `
-      SELECT date, count, source
-      FROM steps
-      WHERE user_id = $1
+      SELECT s.date, s.count, ds.type AS source
+      FROM steps s
+      JOIN data_sources ds ON s.source_id = ds.id
+      WHERE s.user_id = $1
     `;
     const params: any[] = [userId];
     let paramIndex = 2;
 
     if (start_date) {
-      query += ` AND date >= $${paramIndex++}`;
+      query += ` AND s.date >= $${paramIndex++}`;
       params.push(start_date);
     }
 
     if (end_date) {
-      query += ` AND date <= $${paramIndex++}`;
+      query += ` AND s.date <= $${paramIndex++}`;
       params.push(end_date);
     }
 
-    query += ` ORDER BY date DESC LIMIT $${paramIndex}`;
+    query += ` ORDER BY s.date DESC LIMIT $${paramIndex}`;
     params.push(parseInt(limit as string, 10));
 
     const result = await pool.query(query, params);
@@ -170,24 +171,25 @@ router.get('/heart-rate', authenticateToken, async (req: AuthRequest, res: Respo
 
   try {
     let query = `
-      SELECT timestamp, value, resting_hr, source
-      FROM heart_rate
-      WHERE user_id = $1
+      SELECT hr.timestamp, hr.value, hr.resting_hr, ds.type AS source
+      FROM heart_rate hr
+      JOIN data_sources ds ON hr.source_id = ds.id
+      WHERE hr.user_id = $1
     `;
     const params: any[] = [userId];
     let paramIndex = 2;
 
     if (start_date) {
-      query += ` AND timestamp >= $${paramIndex++}`;
+      query += ` AND hr.timestamp >= $${paramIndex++}`;
       params.push(start_date);
     }
 
     if (end_date) {
-      query += ` AND timestamp <= $${paramIndex++}`;
+      query += ` AND hr.timestamp <= $${paramIndex++}`;
       params.push(end_date);
     }
 
-    query += ` ORDER BY timestamp DESC LIMIT $${paramIndex}`;
+    query += ` ORDER BY hr.timestamp DESC LIMIT $${paramIndex}`;
     params.push(parseInt(limit as string, 10));
 
     const result = await pool.query(query, params);
@@ -219,33 +221,34 @@ router.get('/sleep', authenticateToken, async (req: AuthRequest, res: Response) 
   try {
     let query = `
       SELECT
-        start_time,
-        end_time,
-        duration_minutes,
-        deep_minutes,
-        light_minutes,
-        rem_minutes,
-        awake_minutes,
-        efficiency_percent,
-        sleep_score,
-        source
-      FROM sleep_sessions
-      WHERE user_id = $1
+        ss.start_time,
+        ss.end_time,
+        ss.duration_minutes,
+        ss.deep_minutes,
+        ss.light_minutes,
+        ss.rem_minutes,
+        ss.awake_minutes,
+        ss.efficiency_percent,
+        ss.sleep_score,
+        ds.type AS source
+      FROM sleep_sessions ss
+      JOIN data_sources ds ON ss.source_id = ds.id
+      WHERE ss.user_id = $1
     `;
     const params: any[] = [userId];
     let paramIndex = 2;
 
     if (start_date) {
-      query += ` AND start_time >= $${paramIndex++}`;
+      query += ` AND ss.start_time >= $${paramIndex++}`;
       params.push(start_date);
     }
 
     if (end_date) {
-      query += ` AND start_time <= $${paramIndex++}`;
+      query += ` AND ss.start_time <= $${paramIndex++}`;
       params.push(end_date);
     }
 
-    query += ` ORDER BY start_time DESC LIMIT $${paramIndex}`;
+    query += ` ORDER BY ss.start_time DESC LIMIT $${paramIndex}`;
     params.push(parseInt(limit as string, 10));
 
     const result = await pool.query(query, params);
@@ -277,32 +280,33 @@ router.get('/workouts', authenticateToken, async (req: AuthRequest, res: Respons
   try {
     let query = `
       SELECT
-        workout_type,
-        start_time,
-        end_time,
-        duration_minutes,
-        distance_meters,
-        calories,
-        avg_heart_rate,
-        max_heart_rate,
-        source
-      FROM workouts
-      WHERE user_id = $1
+        w.type AS workout_type,
+        w.start_time,
+        w.end_time,
+        w.duration_minutes,
+        w.distance_meters,
+        w.calories,
+        w.avg_heart_rate,
+        w.max_heart_rate,
+        ds.type AS source
+      FROM workouts w
+      JOIN data_sources ds ON w.source_id = ds.id
+      WHERE w.user_id = $1
     `;
     const params: any[] = [userId];
     let paramIndex = 2;
 
     if (start_date) {
-      query += ` AND start_time >= $${paramIndex++}`;
+      query += ` AND w.start_time >= $${paramIndex++}`;
       params.push(start_date);
     }
 
     if (end_date) {
-      query += ` AND start_time <= $${paramIndex++}`;
+      query += ` AND w.start_time <= $${paramIndex++}`;
       params.push(end_date);
     }
 
-    query += ` ORDER BY start_time DESC LIMIT $${paramIndex}`;
+    query += ` ORDER BY w.start_time DESC LIMIT $${paramIndex}`;
     params.push(parseInt(limit as string, 10));
 
     const result = await pool.query(query, params);
