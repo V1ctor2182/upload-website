@@ -13,14 +13,25 @@ import {
 interface TableSize {
   tablename: string;
   size: string;
+  size_bytes: number;
+}
+
+interface RecordCounts {
+  heart_rate_count?: number;
+  sleep_count?: number;
+  steps_count?: number;
+  hrv_count?: number;
+  workouts_count?: number;
 }
 
 interface DbStats {
-  database_size: string;
-  total_tables: number;
-  total_indexes: number;
-  active_connections: number;
+  record_counts?: RecordCounts;
+  database_size?: {
+    total_size: string;
+    total_size_bytes: number;
+  };
   table_sizes?: TableSize[];
+  data_age?: Record<string, unknown>;
 }
 
 export default function AdminOverviewPage() {

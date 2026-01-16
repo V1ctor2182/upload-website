@@ -82,7 +82,7 @@ async function fetchApi<T>(
 /**
  * Build query string from object
  */
-function buildQueryString(params: Record<string, string | number | boolean | undefined | null>): string {
+function buildQueryString(params: object): string {
   const filtered = Object.entries(params)
     .filter(([, value]) => value !== undefined && value !== null && value !== '')
     .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`);

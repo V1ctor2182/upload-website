@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { getUsers } from '@/lib/adminApi';
-import type { AdminUser, UserFilters, UserStatus } from '@/types/admin';
+import type { AdminUser, UserFilters, ConnectionStatus } from '@/types/admin';
 import Link from 'next/link';
 import { useDebounce } from '@/hooks/useDebounce';
 import {
@@ -39,7 +39,7 @@ export default function AdminUsersPage() {
       };
       if (debouncedSearch) filters.search = debouncedSearch;
       if (providerFilter) filters.provider = providerFilter;
-      if (statusFilter) filters.status = statusFilter as UserStatus;
+      if (statusFilter) filters.status = statusFilter as ConnectionStatus;
 
       const response = await getUsers(filters);
 

@@ -46,6 +46,8 @@ export interface OverviewData {
 // User Types
 // ============================================================
 
+export type UserStatus = 'active' | 'inactive' | 'error';
+
 export interface AdminUser {
   id: string;
   email: string;
@@ -82,6 +84,8 @@ export interface UserDetail {
 // ============================================================
 // Data Source Types
 // ============================================================
+
+export type ConnectionStatus = 'connected' | 'error' | 'disconnected';
 
 export interface DataSource {
   id: string;

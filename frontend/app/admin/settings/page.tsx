@@ -5,9 +5,12 @@ import { getSyncSettings, updateSyncSettings } from '@/lib/adminApi';
 import { LoadingState, ErrorState } from '@/components/admin';
 
 interface SyncSettings {
-  interval_hours: number;
-  cron: string;
+  frequency: {
+    interval_hours: number;
+    cron: string;
+  };
   enabled: boolean;
+  delay_between_sources_ms: number;
 }
 
 export default function AdminSettingsPage() {
