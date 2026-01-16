@@ -405,7 +405,8 @@ function UploadContent() {
       });
 
       // Send request
-      xhr.open('POST', 'http://localhost:3001/api/v1/upload');
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+      xhr.open('POST', `${apiUrl}/api/v1/upload`);
       xhr.setRequestHeader('Authorization', `Bearer ${token}`);
       xhr.send(formData);
     } catch (err) {

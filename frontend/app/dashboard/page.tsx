@@ -106,12 +106,13 @@ export default function DashboardPage() {
       };
 
       // Fetch all data in parallel
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
       const [summaryRes, devicesRes, heartRateRes, sleepRes, stepsRes] = await Promise.all([
-        fetch('http://localhost:3001/api/v1/data/summary', { headers }),
-        fetch('http://localhost:3001/api/v1/devices', { headers }),
-        fetch('http://localhost:3001/api/v1/data/heart-rate?limit=50', { headers }),
-        fetch('http://localhost:3001/api/v1/data/sleep?limit=7', { headers }),
-        fetch('http://localhost:3001/api/v1/data/steps?limit=30', { headers }),
+        fetch(`${apiUrl}/api/v1/data/summary`, { headers }),
+        fetch(`${apiUrl}/api/v1/devices`, { headers }),
+        fetch(`${apiUrl}/api/v1/data/heart-rate?limit=50`, { headers }),
+        fetch(`${apiUrl}/api/v1/data/sleep?limit=7`, { headers }),
+        fetch(`${apiUrl}/api/v1/data/steps?limit=30`, { headers }),
       ]);
 
       const summaryData = await summaryRes.json();
