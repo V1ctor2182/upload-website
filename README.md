@@ -10,7 +10,7 @@ This platform allows users to:
 - View unified health data dashboard
 - Export aggregated data for research
 
-## Project Structure
+## Project Structure1
 
 ```
 ├── frontend/          # Next.js web application
