@@ -6,7 +6,7 @@ import { whoopProvider } from '../providers/whoop';
 import { googleFitProvider } from '../providers/googlefit';
 import { OAuthProvider, ProviderType } from '../types/oauth';
 import { disconnectDataSource } from '../services/dataSourceService';
-import { generateWidgetSession, generateAuthUrl, TERRA_PROVIDERS, fetchHistoricalData } from '../services/terraService';
+import { generateWidgetSession, fetchHistoricalData } from '../services/terraService';
 import pool from '../config/database';
 
 const router = express.Router();
@@ -82,44 +82,6 @@ router.post('/terra/fetch-historical', authenticateToken, async (req: AuthReques
     res.status(500).json({
       success: false,
       error: error.message,
-    });
-  }
-});
-
-/**
- * GET /api/v1/oauth/terra/auth/:provider
- * Generate a direct OAuth URL for a specific Terra-backed provider (custom UI flow).
- * Bypasses the Terra widget by calling authenticateUser directly.
- */
-router.get('/terra/auth/:provider', authenticateToken, async (req: AuthRequest, res: Response) => {
-  const userId = req.userId!;
-  const provider = req.params.provider.toUpperCase();
-
-  if (!TERRA_PROVIDERS[provider]) {
-    return res.status(400).json({
-      success: false,
-      error: {
-        code: 'INVALID_PROVIDER',
-        message: `Unsupported Terra provider: ${req.params.provider}`,
-      },
-    });
-  }
-
-  try {
-    const authUrl = await generateAuthUrl(userId, provider);
-
-    res.json({
-      success: true,
-      auth_url: authUrl,
-    });
-  } catch (error: any) {
-    console.error(`Error generating Terra auth URL for ${provider}:`, error);
-    res.status(500).json({
-      success: false,
-      error: {
-        code: 'TERRA_AUTH_ERROR',
-        message: error.message || 'Connection service temporarily unavailable',
-      },
     });
   }
 });

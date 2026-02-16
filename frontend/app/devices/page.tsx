@@ -22,10 +22,8 @@ interface Device {
     };
   };
   accent?: 'blue' | 'burgundy';
-  terraProvider?: string; // Terra resource name (e.g., 'GARMIN') — uses Terra auth instead of direct OAuth
 }
 
-// Device list - alphabetically sorted, Terra-backed providers have terraProvider set
 const devices: Device[] = [
   {
     id: 'apple',
@@ -51,12 +49,8 @@ const devices: Device[] = [
     name: 'Garmin',
     logo: '/logos/garmin-logo.png',
     description: 'Fitness trackers & smartwatches',
-    methods: {
-      oauth: true,
-      manual: { enabled: true, format: '.FIT files' }
-    },
-    accent: 'burgundy',
-    terraProvider: 'GARMIN'
+    methods: { manual: { enabled: true, format: '.FIT files' } },
+    accent: 'burgundy'
   },
   {
     id: 'googlefit',
@@ -86,40 +80,20 @@ const devices: Device[] = [
     accent: 'burgundy'
   },
   {
-    id: 'polar',
-    name: 'Polar',
-    logo: '/logos/garmin-logo.png',
-    description: 'Vantage, Grit X, Ignite',
-    methods: {
-      oauth: true,
-      manual: { enabled: true, format: 'CSV/TCX export' }
-    },
-    accent: 'burgundy',
-    terraProvider: 'POLAR'
-  },
-  {
     id: 'samsung',
     name: 'Samsung Health',
     logo: '/logos/samsung-logo.webp',
     description: 'Samsung Galaxy devices',
-    methods: {
-      oauth: true,
-      manual: { enabled: true, format: 'CSV export' }
-    },
-    accent: 'burgundy',
-    terraProvider: 'SAMSUNG'
+    methods: { manual: { enabled: true, format: 'CSV export' } },
+    accent: 'burgundy'
   },
   {
-    id: 'suunto',
-    name: 'Suunto',
+    id: 'terra',
+    name: 'Connect via Terra',
     logo: '/logos/garmin-logo.png',
-    description: 'Suunto watches & GPS devices',
-    methods: {
-      oauth: true,
-      manual: { enabled: true, format: 'CSV/GPX export' }
-    },
-    accent: 'blue',
-    terraProvider: 'SUUNTO'
+    description: 'Garmin, Withings, Polar & 500+ more',
+    methods: { oauth: true },
+    accent: 'blue'
   },
   {
     id: 'whoop',
@@ -133,25 +107,12 @@ const devices: Device[] = [
     accent: 'burgundy'
   },
   {
-    id: 'withings',
-    name: 'Withings',
-    logo: '/logos/garmin-logo.png',
-    description: 'ScanWatch, Body+, Sleep Analyzer',
-    methods: { oauth: true },
-    accent: 'blue',
-    terraProvider: 'WITHINGS'
-  },
-  {
     id: 'xiaomi',
     name: 'Xiaomi Mi Fitness',
     logo: '/logos/garmin-logo.png',
     description: 'Mi Band & smartwatches',
-    methods: {
-      oauth: true,
-      manual: { enabled: true, format: 'JSON/CSV' }
-    },
-    accent: 'blue',
-    terraProvider: 'XIAOMI'
+    methods: { manual: { enabled: true, format: 'JSON/CSV' } },
+    accent: 'blue'
   },
 ];
 
@@ -162,13 +123,6 @@ function DevicesContent() {
   const [connectedDevices, setConnectedDevices] = useState<Set<string>>(new Set());
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [connectingDevice, setConnectingDevice] = useState<string | null>(null);
-
-  // Withings maps to 'polar' in the database, so check both
-  const isDeviceConnected = (deviceId: string) => {
-    if (deviceId === 'withings') return connectedDevices.has('polar');
-    return connectedDevices.has(deviceId);
-  };
 
   useEffect(() => {
     setIsLoggedIn(isAuthenticated());
@@ -240,27 +194,23 @@ function DevicesContent() {
       return;
     }
 
-    const device = devices.find(d => d.id === deviceId);
     const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 
-    if (device?.terraProvider) {
-      // Terra-backed provider: get direct OAuth URL via our backend
-      setConnectingDevice(deviceId);
+    if (deviceId === 'terra') {
+      // Terra widget flow: get widget session URL and redirect
       try {
-        const response = await fetch(`${apiUrl}/api/v1/oauth/terra/auth/${device.terraProvider}`, {
+        const response = await fetch(`${apiUrl}/api/v1/oauth/terra/widget-session`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         const data = await response.json();
-        if (data.success && data.auth_url) {
-          window.location.href = data.auth_url;
+        if (data.success && data.url) {
+          window.location.href = data.url;
         } else {
-          setErrorMessage(data.error?.message || `Failed to connect ${device.name}. Please try again.`);
-          setConnectingDevice(null);
+          setErrorMessage('Failed to start Terra connection. Please try again.');
         }
       } catch (error) {
-        console.error(`Error connecting ${device.name} via Terra:`, error);
-        setErrorMessage(`Failed to connect ${device.name}. Please try again.`);
-        setConnectingDevice(null);
+        console.error('Error getting Terra widget session:', error);
+        setErrorMessage('Failed to connect to Terra. Please try again.');
       }
     } else {
       // Direct OAuth flow for providers with their own OAuth (Fitbit, Oura, WHOOP, Google Fit)
@@ -459,7 +409,7 @@ function DevicesContent() {
                     {device.methods.oauth && device.methods.manual ? (
                       // Device with both OAuth and Manual options
                       <div className="flex gap-2">
-                        {isDeviceConnected(device.id) ? (
+                        {connectedDevices.has(device.id) ? (
                           <Button
                             variant="outline"
                             size="sm"
@@ -477,11 +427,8 @@ function DevicesContent() {
                             size="sm"
                             className="flex-1"
                             onClick={() => handleOAuthConnect(device.id)}
-                            disabled={connectingDevice === device.id}
                           >
-                            {connectingDevice === device.id ? (
-                              <><span className="w-3.5 h-3.5 mr-1.5 border-2 border-white/30 border-t-white rounded-full animate-spin inline-block" />Connecting...</>
-                            ) : 'Connect'}
+                            Connect
                           </Button>
                         )}
                         <Link href={`/upload?device=${device.id}`} className="flex-1">
@@ -492,7 +439,7 @@ function DevicesContent() {
                       </div>
                     ) : device.methods.oauth ? (
                       // OAuth only
-                      isDeviceConnected(device.id) ? (
+                      connectedDevices.has(device.id) ? (
                         <Button
                           variant="outline"
                           size="sm"
@@ -510,11 +457,8 @@ function DevicesContent() {
                           size="sm"
                           className="w-full"
                           onClick={() => handleOAuthConnect(device.id)}
-                          disabled={connectingDevice === device.id}
                         >
-                          {connectingDevice === device.id ? (
-                            <><span className="w-3.5 h-3.5 mr-1.5 border-2 border-white/30 border-t-white rounded-full animate-spin inline-block" />Connecting...</>
-                          ) : 'Connect'}
+                          Connect
                         </Button>
                       )
                     ) : (

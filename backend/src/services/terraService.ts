@@ -35,18 +35,7 @@ const PROVIDER_MAP: Record<string, string> = {
   'XIAOMI': 'xiaomi',
 };
 
-// Terra providers available for custom UI authentication (resource name → frontend device ID)
-export const TERRA_PROVIDERS: Record<string, string> = {
-  'GARMIN': 'garmin',
-  'POLAR': 'polar',
-  'WITHINGS': 'withings',
-  'SUUNTO': 'suunto',
-  'SAMSUNG': 'samsung',
-  'XIAOMI': 'xiaomi',
-};
-
 /**
- * @deprecated Use generateAuthUrl() for per-provider custom UI flow instead.
  * Generate a Terra widget session URL for user connection
  * @param userId - Our internal user ID (will be passed as reference_id)
  * @returns Widget URL for user to connect their wearable
@@ -87,63 +76,6 @@ export async function generateWidgetSession(userId: string): Promise<string> {
     }
     throw error;
   }
-}
-
-/**
- * Generate a direct OAuth URL for a specific Terra provider (custom UI flow).
- * Uses Terra's authenticateUser endpoint instead of the widget.
- * @param userId - Our internal user ID (passed as reference_id)
- * @param terraProvider - Terra resource name (e.g., 'GARMIN', 'POLAR')
- * @returns Direct OAuth URL for the provider
- */
-export async function generateAuthUrl(userId: string, terraProvider: string): Promise<string> {
-  if (!process.env.TERRA_API_KEY || !process.env.TERRA_DEV_ID) {
-    throw new Error('Terra API credentials not configured. Set TERRA_API_KEY and TERRA_DEV_ID.');
-  }
-
-  const provider = terraProvider.toUpperCase();
-  const deviceId = TERRA_PROVIDERS[provider];
-  if (!deviceId) {
-    throw new Error(`Unsupported Terra provider: ${terraProvider}`);
-  }
-
-  const frontendUrl = process.env.CORS_ORIGIN || 'http://localhost:3000';
-
-  console.log(`[Terra] Generating auth URL for provider ${provider}, user: ${userId}`);
-
-  const response = await fetch(
-    `https://api.tryterra.co/v2/auth/authenticateUser?resource=${provider}`,
-    {
-      method: 'POST',
-      headers: {
-        'dev-id': process.env.TERRA_DEV_ID,
-        'x-api-key': process.env.TERRA_API_KEY,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        reference_id: userId,
-        auth_success_redirect_url: `${frontendUrl}/devices?connected=${deviceId}&status=success`,
-        auth_failure_redirect_url: `${frontendUrl}/devices?connected=${deviceId}&status=error`,
-      }),
-    }
-  );
-
-  if (!response.ok) {
-    const errorText = await response.text();
-    console.error(`[Terra] authenticateUser failed (${response.status}):`, errorText);
-    throw new Error(`Terra authentication service unavailable (${response.status})`);
-  }
-
-  const data = await response.json() as { auth_url?: string; status?: string };
-  const authUrl = data.auth_url;
-
-  if (!authUrl) {
-    console.error('[Terra] No auth_url in response:', data);
-    throw new Error('Failed to get authentication URL from Terra');
-  }
-
-  console.log(`[Terra] Auth URL generated for ${provider}`);
-  return authUrl;
 }
 
 /**
