@@ -283,12 +283,12 @@ router.post('/users/:id/sync', requireAdmin, requireAdminWrite, async (req: Admi
       return;
     }
 
-    // Get data sources to sync
+    // Get data sources to sync (OAuth and Terra connections)
     let sourcesQuery = `
       SELECT id, type FROM data_sources
       WHERE user_id = $1
         AND connection_status = 'connected'
-        AND connection_method = 'oauth'
+        AND connection_method IN ('oauth', 'terra')
     `;
     const params = [id];
 
@@ -401,7 +401,7 @@ router.get('/data-sources', requireAdmin, async (req: AdminRequest, res: Respons
 
     if (stale === 'true') {
       query += ` AND ds.connection_status = 'connected'
-                 AND ds.connection_method = 'oauth'
+                 AND ds.connection_method IN ('oauth', 'terra')
                  AND (ds.last_sync_at IS NULL OR ds.last_sync_at < NOW() - INTERVAL '7 days')`;
     }
 
@@ -412,7 +412,7 @@ router.get('/data-sources', requireAdmin, async (req: AdminRequest, res: Respons
       ${provider ? ` AND ds.type = $1` : ''}
       ${status && !provider ? ` AND ds.connection_status = $1` : ''}
       ${status && provider ? ` AND ds.connection_status = $2` : ''}
-      ${stale === 'true' ? ` AND ds.connection_status = 'connected' AND ds.connection_method = 'oauth' AND (ds.last_sync_at IS NULL OR ds.last_sync_at < NOW() - INTERVAL '7 days')` : ''}`;
+      ${stale === 'true' ? ` AND ds.connection_status = 'connected' AND ds.connection_method IN ('oauth', 'terra') AND (ds.last_sync_at IS NULL OR ds.last_sync_at < NOW() - INTERVAL '7 days')` : ''}`;
 
     const countResult = await pool.query(countQuery, params);
 
@@ -467,10 +467,10 @@ router.post('/data-sources/:id/sync', requireAdmin, requireAdminWrite, async (re
 
     const source = sourceResult.rows[0];
 
-    if (source.connection_method !== 'oauth') {
+    if (!['oauth', 'terra'].includes(source.connection_method)) {
       res.status(400).json({
         success: false,
-        error: { code: 'INVALID_SOURCE_TYPE', message: 'Only OAuth sources can be synced' },
+        error: { code: 'INVALID_SOURCE_TYPE', message: 'Only OAuth and Terra sources can be synced' },
       });
       return;
     }
@@ -583,11 +583,11 @@ router.post('/data-sources/:id/verify', requireAdmin, requireAdminWrite, async (
 
     const source = sourceResult.rows[0];
 
-    // Only OAuth sources can be verified
+    // Only OAuth sources can be verified (Terra connections don't need token refresh)
     if (source.connection_method !== 'oauth') {
       res.status(400).json({
         success: false,
-        error: { code: 'INVALID_SOURCE_TYPE', message: 'Only OAuth sources can be verified' },
+        error: { code: 'INVALID_SOURCE_TYPE', message: 'Only OAuth sources can be verified (Terra uses webhooks)' },
       });
       return;
     }

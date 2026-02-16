@@ -14,9 +14,9 @@ router.get('/', authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
     const dataSources = await getUserDataSources(userId);
 
-    // Filter to only show OAuth-connected devices (not manual uploads)
+    // Filter to show OAuth and Terra connected devices (not manual uploads)
     const devices = dataSources
-      .filter((source) => source.connectionMethod === 'oauth')
+      .filter((source) => ['oauth', 'terra'].includes(source.connectionMethod))
       .map((source) => ({
         id: source.id,
         type: source.type,

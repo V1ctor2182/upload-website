@@ -20,8 +20,9 @@ router.post('/user/:userId/:provider', async (req: Request, res: Response) => {
       });
     }
 
-    // Validate provider type
-    const validProviders = ['fitbit', 'oura', 'whoop', 'garmin'];
+    // Validate provider type (OAuth providers that support polling)
+    // Note: Terra providers are not included - they receive data via webhooks
+    const validProviders = ['fitbit', 'oura', 'whoop', 'googlefit'];
     if (!validProviders.includes(provider)) {
       return res.status(400).json({
         error: `Invalid provider. Must be one of: ${validProviders.join(', ')}`,

@@ -2,8 +2,8 @@
 ## Wearable Data Collection Platform
 
 **Database:** PostgreSQL 14+
-**Version:** 7.0 (Includes all migrations through 007_system_settings.sql)
-**Last Updated:** December 14, 2025
+**Version:** 8.0 (Includes all migrations through 010_terra_integration.sql)
+**Last Updated:** January 22, 2026
 
 ---
 
@@ -15,11 +15,12 @@
 4. [Aggregation Tables](#aggregation-tables)
 5. [Admin System Tables](#admin-system-tables)
 6. [System Configuration](#system-configuration)
-7. [Advanced Features](#advanced-features)
-8. [Indexes and Performance](#indexes-and-performance)
-9. [Functions and Triggers](#functions-and-triggers)
-10. [Views](#views)
-11. [Migration History](#migration-history)
+7. [Terra Integration Tables](#terra-integration-tables)
+8. [Advanced Features](#advanced-features)
+9. [Indexes and Performance](#indexes-and-performance)
+10. [Functions and Triggers](#functions-and-triggers)
+11. [Views](#views)
+12. [Migration History](#migration-history)
 
 ---
 
@@ -38,7 +39,8 @@ This database stores multi-device health and wearable data in a unified, normali
 
 ### Supported Devices
 
-- **OAuth providers:** Fitbit, Oura, Whoop, Google Fit, Garmin
+- **OAuth providers:** Fitbit, Oura, Whoop, Google Fit
+- **Terra integration:** Garmin, Withings, Polar, Suunto, Samsung, Xiaomi, and 500+ more wearables
 - **Manual upload:** Apple Health, Samsung Health, Xiaomi Health, Polar, Suunto, Health Connect
 
 ---
@@ -56,18 +58,25 @@ This database stores multi-device health and wearable data in a unified, normali
 │ - role      │         │ - type       │         │ - value         │
 │ - timezone  │         │ - status     │         └─────────────────┘
 └─────────────┘         │ - oauth_token│
-                        └──────────────┘
-                               │1:N
-        ┌──────────────────────┼────────────────────────┐
-        │                      │                        │
-┌───────▼─────┐    ┌──────────▼────┐    ┌─────────────▼────┐
-│     hrv     │    │sleep_sessions │    │      steps       │
-│(partitioned)│    │ - sleep_day   │    │ - date, hour     │
-└─────────────┘    │ - stages      │    └──────────────────┘
-                   └───────────────┘
-        │
-        │1:N
-┌───────▼──────┐   ┌──────────────────┐   ┌─────────────────┐
+       │                └──────────────┘
+       │                       │1:N
+       │    ┌──────────────────┼────────────────────────┐
+       │    │                  │                        │
+       │ ┌──▼─────────┐  ┌─────▼───────┐    ┌──────────▼───┐
+       │ │    hrv     │  │sleep_sessions│   │     steps    │
+       │ │(partitioned)│ │ - sleep_day  │   │ - date, hour │
+       │ └────────────┘  └─────────────┘    └──────────────┘
+       │
+       │1:N                    Terra Integration
+       │           ┌─────────────────────────────────────────┐
+┌──────▼──────────┐│ ┌───────────────────┐ ┌───────────────┐│
+│terra_user_mappings│ │terra_webhook_events│                ││
+│ - terra_user_id │││ - payload_hash    │ │                ││
+│ - terra_provider│││ - event_type      │ │                ││
+└─────────────────┘│ └───────────────────┘ └───────────────┘│
+                   └─────────────────────────────────────────┘
+
+┌──────────────┐   ┌──────────────────┐   ┌─────────────────┐
 │  workouts    │   │  raw_uploads     │   │  sync_runs      │
 │              │   │  (audit trail)   │   │  (tracking)     │
 └──────────────┘   └──────────────────┘   └─────────────────┘
@@ -126,7 +135,7 @@ Tracks connected devices and data sources per user.
 | id | UUID | PRIMARY KEY | Unique source identifier |
 | user_id | UUID | FK → users(id) | Owner of this data source |
 | type | VARCHAR(50) | NOT NULL | Device type (fitbit, oura, whoop, googlefit, apple, healthconnect, garmin, samsung, xiaomi, polar, suunto) |
-| connection_method | VARCHAR(20) | NOT NULL | 'oauth' or 'upload' |
+| connection_method | VARCHAR(20) | NOT NULL | 'oauth', 'upload', or 'terra' |
 | connection_status | VARCHAR(20) | DEFAULT 'pending' | 'connected', 'disconnected', 'pending', 'error' |
 | last_sync_at | TIMESTAMPTZ | | Last successful data sync |
 | oauth_access_token | TEXT | | Encrypted OAuth access token |
@@ -623,6 +632,66 @@ System-wide configuration settings.
 
 ---
 
+## Terra Integration Tables
+
+Terra API provides a unified integration for 500+ wearable devices. These tables support the webhook-based data flow.
+
+### 20. terra_user_mappings
+
+Links your internal user IDs to Terra's user IDs. When a user connects via Terra widget, Terra assigns its own user ID which must be mapped to your system.
+
+| Column | Type | Constraints | Description |
+|--------|------|-------------|-------------|
+| id | UUID | PRIMARY KEY | Unique mapping identifier |
+| user_id | UUID | FK → users(id), NOT NULL | Your internal user ID |
+| terra_user_id | VARCHAR(255) | NOT NULL | Terra's assigned user ID |
+| terra_provider | VARCHAR(100) | NOT NULL | Provider name from Terra (e.g., 'GARMIN', 'FITBIT', 'WITHINGS') |
+| data_source_id | UUID | FK → data_sources(id) | Associated data source entry |
+| created_at | TIMESTAMPTZ | DEFAULT NOW() | Mapping creation time |
+| updated_at | TIMESTAMPTZ | DEFAULT NOW() | Last update time |
+
+**Unique Constraint:** `(user_id, terra_provider)` - One mapping per provider per user
+
+**Indexes:**
+- `idx_terra_mappings_terra_user` on `(terra_user_id)` - For webhook lookups
+- `idx_terra_mappings_user` on `(user_id)` - For user queries
+
+**Notes:**
+- When Terra sends a webhook, it includes `user.user_id` (Terra's ID). Use this table to find the corresponding internal user.
+- The `reference_id` passed to Terra's widget session becomes queryable via this mapping.
+
+---
+
+### 21. terra_webhook_events
+
+Tracks processed webhook events for idempotency. Terra may retry failed webhook deliveries, so this prevents duplicate processing.
+
+| Column | Type | Constraints | Description |
+|--------|------|-------------|-------------|
+| id | UUID | PRIMARY KEY | Unique event identifier |
+| event_id | VARCHAR(255) | | Terra's event reference (if provided) |
+| event_type | VARCHAR(50) | NOT NULL | Event type (e.g., 'user_reauth', 'activity', 'sleep', 'body', 'deauth') |
+| terra_user_id | VARCHAR(255) | | Terra's user ID for this event |
+| payload_hash | VARCHAR(64) | UNIQUE | SHA256 hash of webhook payload for deduplication |
+| processed_at | TIMESTAMPTZ | DEFAULT NOW() | When the event was processed |
+| status | VARCHAR(20) | DEFAULT 'processed' | Processing status |
+
+**Indexes:**
+- `idx_terra_events_hash` on `(payload_hash)` - Fast lookup for deduplication
+- `idx_terra_events_user` on `(terra_user_id, processed_at DESC)` - Event history per user
+
+**Webhook Event Types:**
+| Event | Description |
+|-------|-------------|
+| `user_reauth` | User connected or reconnected via Terra widget |
+| `activity` | Activity/workout data pushed |
+| `sleep` | Sleep session data pushed |
+| `body` | Body metrics (heart rate, HRV, weight) pushed |
+| `daily` | Daily summary data pushed |
+| `deauth` | User disconnected their wearable |
+
+---
+
 ## Advanced Features
 
 ### Timezone Normalization
@@ -787,6 +856,7 @@ WHERE start_time > NOW() - INTERVAL '90 days';
 | 005_aggregation_tables.sql | 2025-12-12 | Performance: pre-computed aggregation tables, 100-1000x speedup |
 | 006_admin_system.sql | 2025-12-12 | Admin: roles, sync tracking, audit logs, error monitoring |
 | 007_system_settings.sql | 2025-12-12 | Configuration: system-wide settings table |
+| 010_terra_integration.sql | 2026-01-21 | Terra API: connection_method constraint, terra_user_mappings, terra_webhook_events |
 
 ---
 
@@ -915,6 +985,7 @@ psql -d wearable_data -f backend/migrations/004_table_partitioning.sql
 psql -d wearable_data -f backend/migrations/005_aggregation_tables.sql
 psql -d wearable_data -f backend/migrations/006_admin_system.sql
 psql -d wearable_data -f backend/migrations/007_system_settings.sql
+psql -d wearable_data -f backend/migrations/010_terra_integration.sql
 ```
 
 ### Post-Migration
@@ -944,6 +1015,6 @@ CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
 - **Author:** Auto-generated from migration files
 - **Database Version:** PostgreSQL 14+
-- **Schema Version:** 7.0
-- **Last Updated:** December 14, 2025
+- **Schema Version:** 8.0
+- **Last Updated:** January 22, 2026
 - **Migration Files:** `backend/migrations/*.sql`

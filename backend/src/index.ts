@@ -8,6 +8,7 @@ import uploadRoutes from './routes/upload';
 import dataRoutes from './routes/data';
 import syncRoutes from './routes/sync';
 import adminRoutes from './routes/admin';
+import webhookRoutes from './routes/webhooks';
 import { initializeSyncScheduler } from './jobs/syncScheduler';
 
 dotenv.config();
@@ -20,6 +21,11 @@ app.use(cors({
   origin: process.env.CORS_ORIGIN || 'http://localhost:3000',
   credentials: true,
 }));
+
+// IMPORTANT: Register webhook routes BEFORE express.json() middleware
+// Webhook routes use express.raw() for signature verification
+app.use('/api/v1/webhooks', webhookRoutes);
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -44,7 +50,8 @@ app.get('/api/v1', (req: Request, res: Response) => {
       data: '/api/v1/data',
       devices: '/api/v1/devices',
       sync: '/api/v1/sync',
-      admin: '/api/v1/admin (requires admin/viewer role)'
+      admin: '/api/v1/admin (requires admin/viewer role)',
+      webhooks: '/api/v1/webhooks (external service callbacks)'
     }
   });
 });
