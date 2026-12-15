@@ -87,14 +87,15 @@ const devices: Device[] = [
     methods: { manual: { enabled: true, format: 'CSV export' } },
     accent: 'burgundy'
   },
-  {
-    id: 'terra',
-    name: 'Connect via Terra',
-    logo: '/logos/garmin-logo.png',
-    description: 'Garmin, Withings, Polar & 500+ more',
-    methods: { oauth: true },
-    accent: 'blue'
-  },
+  // Terra disabled
+  // {
+  //   id: 'terra',
+  //   name: 'Connect via Terra',
+  //   logo: '/logos/garmin-logo.png',
+  //   description: 'Garmin, Withings, Polar & 500+ more',
+  //   methods: { oauth: true },
+  //   accent: 'blue'
+  // },
   {
     id: 'whoop',
     name: 'WHOOP',
@@ -196,26 +197,8 @@ function DevicesContent() {
 
     const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 
-    if (deviceId === 'terra') {
-      // Terra widget flow: get widget session URL and redirect
-      try {
-        const response = await fetch(`${apiUrl}/api/v1/oauth/terra/widget-session`, {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
-        const data = await response.json();
-        if (data.success && data.url) {
-          window.location.href = data.url;
-        } else {
-          setErrorMessage('Failed to start Terra connection. Please try again.');
-        }
-      } catch (error) {
-        console.error('Error getting Terra widget session:', error);
-        setErrorMessage('Failed to connect to Terra. Please try again.');
-      }
-    } else {
-      // Direct OAuth flow for providers with their own OAuth (Fitbit, Oura, WHOOP, Google Fit)
-      window.location.href = `${apiUrl}/api/v1/oauth/${deviceId}/authorize?token=${token}`;
-    }
+    // Terra disabled - direct OAuth flow only
+    window.location.href = `${apiUrl}/api/v1/oauth/${deviceId}/authorize?token=${token}`;
   };
 
   const filteredDevices = devices.filter((device) => {

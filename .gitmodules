@@ -1,0 +1,3 @@
+[submodule "data-pipeline"]
+	path = data-pipeline
+	url = https://github.com/V1ctor2182/wearable-data-collection.git
